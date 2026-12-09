@@ -1,0 +1,58 @@
+{{define "content"}}
+<h1 class="h3 mb-4">Administration</h1>
+
+{{with .Data}}
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3">
+        <div class="card border-0 shadow-sm"><div class="card-body">
+            <div class="text-muted small">Total users</div>
+            <div class="fs-3 fw-bold">{{.TotalUsers}}</div>
+        </div></div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card border-0 shadow-sm"><div class="card-body">
+            <div class="text-muted small">Customers / Owners</div>
+            <div class="fs-3 fw-bold">{{.Customers}} / {{.BusinessOwners}}</div>
+        </div></div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card border-0 shadow-sm"><div class="card-body">
+            <div class="text-muted small">Total businesses</div>
+            <div class="fs-3 fw-bold">{{.TotalBusinesses}}</div>
+        </div></div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card border-0 shadow-sm"><div class="card-body">
+            <div class="text-muted small">Active / Suspended</div>
+            <div class="fs-3 fw-bold">{{.ActiveBusinesses}} / {{.SuspendedBusinesses}}</div>
+        </div></div>
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm">
+    <div class="card-body">
+        <h2 class="h5">Recent registrations</h2>
+        {{if .RecentUsers}}
+            <div class="table-responsive">
+                <table class="table align-middle mb-0">
+                    <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th>Joined</th></tr></thead>
+                    <tbody>
+                    {{range .RecentUsers}}
+                        <tr>
+                            <td>{{.FullName}}</td>
+                            <td class="text-break">{{.Email}}</td>
+                            <td>{{.Role.Label}}</td>
+                            <td><span class="badge {{if eq .Status "active"}}text-bg-success{{else}}text-bg-danger{{end}}">{{.Status}}</span></td>
+                            <td>{{date .CreatedAt}}</td>
+                        </tr>
+                    {{end}}
+                    </tbody>
+                </table>
+            </div>
+        {{else}}
+            <p class="text-muted mb-0">No users yet.</p>
+        {{end}}
+    </div>
+</div>
+{{end}}
+{{end}}

@@ -1,0 +1,31 @@
+{{define "nav"}}
+<nav class="navbar navbar-expand-md navbar-light bg-white border-bottom">
+    <div class="container">
+        <a class="navbar-brand fw-bold text-primary" href="/">Bookly</a>
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav"
+                aria-controls="mainNav" aria-expanded="false" aria-label="Toggle navigation">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+        <div class="collapse navbar-collapse" id="mainNav">
+            <ul class="navbar-nav ms-auto align-items-md-center gap-md-2">
+                {{with .CurrentUser}}
+                    <li class="nav-item"><a class="nav-link" href="/dashboard">Dashboard</a></li>
+                    <li class="nav-item">
+                        <span class="navbar-text small text-muted me-md-2">
+                            {{.FullName}} <span class="badge text-bg-light border">{{.Role.Label}}</span>
+                        </span>
+                    </li>
+                    <li class="nav-item">
+                        <form method="post" action="/logout" class="d-inline">
+                            <button type="submit" class="btn btn-outline-secondary btn-sm">Log out</button>
+                        </form>
+                    </li>
+                {{else}}
+                    <li class="nav-item"><a class="nav-link" href="/login">Log in</a></li>
+                    <li class="nav-item"><a class="btn btn-primary btn-sm" href="/register">Sign up</a></li>
+                {{end}}
+            </ul>
+        </div>
+    </div>
+</nav>
+{{end}}

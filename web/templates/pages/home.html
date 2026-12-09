@@ -1,0 +1,47 @@
+{{define "content"}}
+<section class="py-5 text-center">
+    <h1 class="display-5 fw-bold">Book appointments in seconds</h1>
+    <p class="lead text-muted col-lg-8 mx-auto">
+        Bookly connects customers with barbershops, salons, clinics, tutors, consultants and other
+        service providers. Find a business, pick a time that suits you, and you're booked.
+    </p>
+    <div class="d-flex gap-2 justify-content-center mt-4">
+        {{if .CurrentUser}}
+            <a href="/dashboard" class="btn btn-primary btn-lg px-4">Go to your dashboard</a>
+        {{else}}
+            <a href="/register" class="btn btn-primary btn-lg px-4">Get started</a>
+            <a href="/login" class="btn btn-outline-secondary btn-lg px-4">Log in</a>
+        {{end}}
+    </div>
+</section>
+
+<section class="row g-4 py-4">
+    <div class="col-md-4">
+        <div class="card h-100 border-0 shadow-sm">
+            <div class="card-body">
+                <h2 class="h5">For customers</h2>
+                <p class="text-muted mb-0">Discover local businesses, compare services and prices, and manage all
+                    your bookings in one place.</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card h-100 border-0 shadow-sm">
+            <div class="card-body">
+                <h2 class="h5">For businesses</h2>
+                <p class="text-muted mb-0">Publish your services, set your working hours and accept bookings
+                    without the back-and-forth.</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card h-100 border-0 shadow-sm">
+            <div class="card-body">
+                <h2 class="h5">Always in sync</h2>
+                <p class="text-muted mb-0">Availability is calculated in real time, so customers only see slots
+                    that are actually free.</p>
+            </div>
+        </div>
+    </div>
+</section>
+{{end}}

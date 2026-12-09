@@ -1,0 +1,34 @@
+{{define "content"}}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+        <h1 class="h3 mb-1">Welcome, {{.CurrentUser.FullName}}</h1>
+        <p class="text-muted mb-0">Member since {{date .CurrentUser.CreatedAt}}</p>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <h2 class="h5">Upcoming appointments</h2>
+                <div class="text-center text-muted py-5">
+                    <p class="mb-1">You have no upcoming appointments.</p>
+                    <p class="small mb-0">Online booking opens once businesses publish their services and schedules.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <h2 class="h5">Your account</h2>
+                <dl class="row small mb-0">
+                    <dt class="col-5 text-muted fw-normal">Name</dt><dd class="col-7">{{.CurrentUser.FullName}}</dd>
+                    <dt class="col-5 text-muted fw-normal">Email</dt><dd class="col-7 text-break">{{.CurrentUser.Email}}</dd>
+                    <dt class="col-5 text-muted fw-normal">Last login</dt><dd class="col-7">{{datetime .CurrentUser.LastLoginAt}}</dd>
+                </dl>
+            </div>
+        </div>
+    </div>
+</div>
+{{end}}

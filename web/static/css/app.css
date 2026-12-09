@@ -1,0 +1,20 @@
+:root {
+    --bookly-bg: #f6f7fb;
+}
+
+body {
+    background-color: var(--bookly-bg);
+}
+
+.navbar-brand {
+    letter-spacing: -0.02em;
+}
+
+.card {
+    border-radius: 0.75rem;
+}
+
+.table > :not(caption) > * > * {
+    padding-top: 0.75rem;
+    padding-bottom: 0.75rem;
+}
