@@ -45,11 +45,15 @@ func (s *DashboardService) ForOwner(ctx context.Context, ownerID int64) (*OwnerD
 
 // AdminDashboard is shown to administrators.
 type AdminDashboard struct {
-	TotalUsers         int
-	UsersByRole        map[models.Role]int
-	TotalBusinesses    int
-	BusinessesByStatus map[models.BusinessStatus]int
-	RecentUsers        []models.User
+	TotalUsers          int
+	Customers           int
+	BusinessOwners      int
+	Admins              int
+	TotalBusinesses     int
+	ActiveBusinesses    int
+	InactiveBusinesses  int
+	SuspendedBusinesses int
+	RecentUsers         []models.User
 }
 
 // ForAdmin returns platform-wide counts and recent registrations.
@@ -66,7 +70,15 @@ func (s *DashboardService) ForAdmin(ctx context.Context) (*AdminDashboard, error
 	if err != nil {
 		return nil, err
 	}
-	d := &AdminDashboard{UsersByRole: byRole, BusinessesByStatus: byStatus, RecentUsers: recent}
+	d := &AdminDashboard{
+		Customers:           byRole[models.RoleCustomer],
+		BusinessOwners:      byRole[models.RoleBusinessOwner],
+		Admins:              byRole[models.RoleAdmin],
+		ActiveBusinesses:    byStatus[models.BusinessActive],
+		InactiveBusinesses:  byStatus[models.BusinessInactive],
+		SuspendedBusinesses: byStatus[models.BusinessSuspended],
+		RecentUsers:         recent,
+	}
 	for _, n := range byRole {
 		d.TotalUsers += n
 	}

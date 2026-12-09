@@ -39,10 +39,10 @@ func TestAdminDashboardCounts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if d.TotalUsers != 3 || d.UsersByRole[models.RoleCustomer] != 2 {
+	if d.TotalUsers != 3 || d.Customers != 2 || d.BusinessOwners != 1 {
 		t.Errorf("user counts wrong: %+v", d)
 	}
-	if d.TotalBusinesses != 2 || d.BusinessesByStatus[models.BusinessSuspended] != 1 {
+	if d.TotalBusinesses != 2 || d.SuspendedBusinesses != 1 || d.ActiveBusinesses != 1 {
 		t.Errorf("business counts wrong: %+v", d)
 	}
 	if len(d.RecentUsers) != 3 {
