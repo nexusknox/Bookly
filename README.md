@@ -1,0 +1,229 @@
+# Bookly
+
+Bookly is an appointment booking and management platform for service businesses such as
+barbershops, salons, dental clinics, tutors and consultants. Customers find businesses and book
+appointments; business owners manage their services, schedules and bookings; administrators
+manage the platform.
+
+It is a server-rendered Go web application backed by PostgreSQL.
+
+## Status
+
+| Phase | Scope | Status |
+|-------|-------|--------|
+| 1 | Project foundation and authentication | **Complete** |
+| 2 | Business and service management | Not started |
+| 3 | Scheduling and availability engine | Not started |
+| 4 | Appointment booking | Not started |
+| 5 | Notifications | Not started |
+| 6 | Reviews and ratings | Not started |
+| 7 | Dashboards and analytics | Not started |
+| 8 | Search, filtering and UX | Not started |
+| 9 | Administration and security hardening | Not started |
+| 10 | Testing and deployment | Not started |
+
+See [TODO.md](TODO.md) for planned work and known gaps.
+
+## Tech stack
+
+- **Go 1.25+**: the standard library (`net/http`, `database/sql`, `html/template`, `log/slog`)
+- **PostgreSQL 14+** through the `pgx` driver
+- **bcrypt** (`golang.org/x/crypto`) for password hashing
+- **Bootstrap 5** and vanilla JavaScript on the frontend; no frontend framework
+
+Those two modules (`pgx` and `x/crypto`) are the only third-party dependencies.
+
+## Project layout
+
+```
+cmd/bookly/            entry point: serve, migrate, create-admin
+internal/
+  config/              environment configuration (+ optional .env loader)
+  logging/             slog logger setup
+  database/            connection pool and migration runner
+  models/              domain types and shared errors
+  repository/          all SQL (parameterized queries only)
+  auth/                password hashing and session tokens
+  validation/          input validation helpers
+  service/             business logic (auth, dashboards)
+  middleware/          logging, recovery, security headers, authn/authz
+  handlers/            thin HTTP handlers and routes
+  render/              html/template rendering
+  jobs/                background task scheduler
+  testutil/            in-memory stores and test DB helper (tests only)
+migrations/            versioned SQL migrations (embedded in the binary)
+web/
+  templates/           layouts/, partials/, pages/
+  static/              css/, js/
+```
+
+## Architecture
+
+The request path is **handler → service → repository → PostgreSQL**.
+
+- **Handlers** parse forms, call one service method and render a template or redirect. They hold
+  no business rules.
+- **Services** hold the business rules: validation, password checks, session lifecycle and role
+  rules. Each service depends on small interfaces such as `UserStore` and `SessionStore` that it
+  defines itself. This lets unit tests use in-memory fakes and a controllable clock.
+- **Repositories** are the only code that talks SQL. They take a `DBTX` interface, so the same
+  code works with `*sql.DB` or inside a `*sql.Tx`.
+- **Dependency injection is explicit.** `cmd/bookly/main.go` builds everything and passes it
+  down. There is no global mutable state.
+- **Templates and static files are embedded** with `embed`, so deployment is a single binary.
+  Each page is parsed together with the base layout and partials, so page blocks never collide.
+  Output is buffered so that a template error returns a clean 500 instead of half a page.
+
+### Authentication and sessions
+
+- **Passwords:** hashed with bcrypt at cost 12. Passwords longer than bcrypt's 72-byte limit are
+  rejected rather than silently truncated. A login for an unknown email still runs a dummy
+  bcrypt comparison, so response timing doesn't reveal which emails are registered.
+- **Session tokens:** 32 random bytes, sent to the browser in a cookie that is `HttpOnly`,
+  `SameSite=Lax`, `Secure` in production, with `Path=/`. Only the **SHA-256 hash** of the token
+  is stored, so a database leak does not expose usable sessions.
+- **Expiry:** sessions have an absolute lifetime (`SESSION_DURATION`). Expired sessions are
+  rejected and deleted when used, and a background job purges them every
+  `SESSION_CLEANUP_INTERVAL`.
+- **Session rotation:** logging in discards any session the browser already had. Logging out
+  deletes the session row and clears the cookie.
+- **Suspended accounts** cannot log in. Their existing sessions are rejected and deleted on the
+  next request. The "suspended" message only appears after a correct password, so it can't be
+  used to probe which emails exist.
+- **Authorization** is enforced per route on the server:
+  - `RequireAuth` redirects anonymous users to `/login?next=…`.
+  - `RequireRole` returns 403 for users without the required role.
+  - `?next=` only accepts local paths, which prevents open redirects.
+- **Roles:** customer and business owner are self-registered. Administrators can only be created
+  with the `create-admin` CLI command.
+
+### Migrations
+
+`bookly migrate up|down|status` applies the numbered files in `migrations/`
+(`NNNN_name.up.sql` / `NNNN_name.down.sql`):
+
+- Each migration runs in its own transaction.
+- A PostgreSQL advisory lock stops two processes from migrating at the same time.
+- A SHA-256 checksum of every applied migration is recorded. Editing a migration after it has
+  been applied is an error, so add a new migration instead.
+- The server refuses to start while migrations are pending.
+
+### Database schema (Phase 1)
+
+| Table | Purpose | Key constraints |
+|-------|---------|-----------------|
+| `users` | Accounts | Unique `email` (stored lower-case, enforced by a CHECK). `role` ∈ customer/business_owner/admin. `status` ∈ active/suspended. |
+| `sessions` | Login sessions | Unique `token_hash` (32 bytes). FK `user_id → users` with `ON DELETE CASCADE`. Indexed `expires_at`. |
+| `businesses` | Business profiles | FK `owner_id → users` with `ON DELETE RESTRICT`. Unique `slug` (validated format). `status` ∈ active/inactive/suspended. IANA `timezone`. |
+
+Every table has `created_at` and `updated_at` (`TIMESTAMPTZ`). A trigger keeps `updated_at`
+current.
+
+## Getting started
+
+### Prerequisites
+
+- Go 1.25 or newer
+- PostgreSQL 14+, or Docker to run the bundled `docker-compose.yml`
+
+### 1. Start PostgreSQL
+
+```sh
+make db-up        # docker compose: creates databases "bookly" and "bookly_test"
+```
+
+To use your own server instead:
+
+```sql
+CREATE ROLE bookly LOGIN PASSWORD 'change-me';
+CREATE DATABASE bookly OWNER bookly;
+CREATE DATABASE bookly_test OWNER bookly;   -- for integration tests
+```
+
+### 2. Configure
+
+```sh
+cp .env.example .env
+# set APP_SECRET_KEY (openssl rand -hex 32) and the DB_* values
+```
+
+Configuration is read from environment variables. A `.env` file in the working directory is
+loaded for convenience, but real environment variables always take precedence. If a required
+variable is missing or invalid, the app exits with a message listing every problem.
+
+| Variable | Required | Default | Notes |
+|----------|----------|---------|-------|
+| `APP_ENV` | | `development` | `production` enables Secure cookies, HSTS and JSON logs |
+| `APP_PORT` | | `8080` | |
+| `APP_BASE_URL` | | `http://localhost:8080` | Absolute URL |
+| `APP_SECRET_KEY` | **yes** | | ≥ 32 characters |
+| `LOG_LEVEL` | | `info` | debug, info, warn, error |
+| `DB_HOST` / `DB_USER` / `DB_NAME` | **yes** | | |
+| `DB_PORT` | | `5432` | |
+| `DB_PASSWORD` | | empty | |
+| `DB_SSLMODE` | | `disable` | Use `require`/`verify-full` for remote databases |
+| `DB_MAX_OPEN_CONNS` / `DB_MAX_IDLE_CONNS` | | `25` / `5` | |
+| `SESSION_COOKIE_NAME` | | `bookly_session` | |
+| `SESSION_DURATION` | | `24h` | Go duration, minimum `1m` |
+| `SESSION_CLEANUP_INTERVAL` | | `1h` | |
+| `SMTP_*` | | | Used from Phase 5 |
+| `BUSINESS_IMAGE_DIR` / `MAX_UPLOAD_SIZE` | | `./uploads` / 5 MiB | Used from Phase 2 |
+
+### 3. Migrate, create an admin, run
+
+```sh
+make migrate
+go run ./cmd/bookly create-admin -email admin@example.com -name "Site Admin"
+#   prompts for the password, or set BOOKLY_ADMIN_PASSWORD
+make run
+```
+
+Open http://localhost:8080.
+
+| URL | Access |
+|-----|--------|
+| `/` | Public landing page |
+| `/register`, `/login` | Guests only (signed-in users are redirected) |
+| `POST /logout` | Signed-in users |
+| `/dashboard` | Redirects to your role's dashboard |
+| `/dashboard/customer` | Customers |
+| `/dashboard/business` | Business owners |
+| `/admin` | Administrators |
+| `/healthz` | Health check: returns 200 when the database is reachable |
+
+## Testing
+
+```sh
+make test               # unit and HTTP tests (no database needed)
+make test-integration   # also runs PostgreSQL tests against bookly_test
+```
+
+- Integration tests read `BOOKLY_TEST_DATABASE_URL` and are skipped when it is unset.
+- **They wipe that database's `public` schema.** As a safeguard, they refuse to run unless the
+  database name contains `test`.
+
+Phase 1 test coverage:
+
+| Area | Where |
+|------|-------|
+| Registration, validation, duplicate email (case-insensitive) | `service/auth_test.go`, `handlers/handlers_test.go`, `service/auth_integration_test.go` |
+| Password hashing (salted, verify, 72-byte limit) | `auth/auth_test.go` |
+| Login with correct and incorrect credentials, suspended accounts | `service/auth_test.go`, `handlers/handlers_test.go` |
+| Logout | `service/auth_test.go`, `handlers/handlers_test.go` |
+| Session expiration and cleanup | `service/auth_test.go`, `handlers/handlers_test.go`, `jobs/jobs_test.go` |
+| Unauthorized dashboard access | `handlers/handlers_test.go`, `middleware/middleware_test.go` |
+| Role-based access matrix (all roles × all dashboards) | `handlers/handlers_test.go`, `middleware/middleware_test.go` |
+| Open-redirect protection, cookie flags, security headers | `handlers/handlers_test.go`, `middleware/middleware_test.go` |
+| Repositories, constraints, cascades, triggers | `repository/repository_test.go` |
+| Migration round trip and checksum verification | `database/*_test.go` |
+| Configuration loading and validation | `config/config_test.go` |
+
+## Development
+
+```sh
+make fmt vet       # gofmt + go vet
+make check         # fmt, vet and the full test suite
+make build         # bin/bookly
+```
+
+Production deployment (Nginx, systemd, TLS, backups) will be documented in Phase 10.
