@@ -1,0 +1,22 @@
+# Binaries
+/bin/
+/bookly
+*.exe
+*.test
+*.out
+coverage.*
+
+# Environment / secrets
+.env
+.env.*
+!.env.example
+
+# Uploads
+/uploads/
+
+# Editors / OS
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
