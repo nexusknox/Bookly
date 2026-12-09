@@ -11,6 +11,7 @@ type ctxKey int
 const (
 	userKey ctxKey = iota
 	requestIDKey
+	sessionExpiredKey
 )
 
 // WithUser returns a context carrying the authenticated user.
@@ -32,4 +33,14 @@ func withRequestID(ctx context.Context, id string) context.Context {
 func RequestIDFrom(ctx context.Context) string {
 	id, _ := ctx.Value(requestIDKey).(string)
 	return id
+}
+
+func withSessionExpired(ctx context.Context) context.Context {
+	return context.WithValue(ctx, sessionExpiredKey, true)
+}
+
+// SessionExpired reports whether the request carried an expired session.
+func SessionExpired(ctx context.Context) bool {
+	v, _ := ctx.Value(sessionExpiredKey).(bool)
+	return v
 }

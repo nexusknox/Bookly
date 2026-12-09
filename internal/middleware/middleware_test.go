@@ -93,6 +93,10 @@ func TestRequireAuthRedirectsAnonymous(t *testing.T) {
 	if loc := rec.Header().Get("Location"); loc != "/login?next=%2Fdashboard%2Fcustomer%3Fx%3D1" {
 		t.Errorf("location = %q", loc)
 	}
+	rec = request(h, "/dashboard/customer", "expired")
+	if loc := rec.Header().Get("Location"); loc != "/login?expired=1&next=%2Fdashboard%2Fcustomer" {
+		t.Errorf("expired session location = %q", loc)
+	}
 	if rec := request(h, "/dashboard/customer", "c"); rec.Code != http.StatusOK || rec.Header().Get("Cache-Control") != "no-store" {
 		t.Errorf("authenticated request: %d %q", rec.Code, rec.Header().Get("Cache-Control"))
 	}

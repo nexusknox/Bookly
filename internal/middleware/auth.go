@@ -42,8 +42,10 @@ func (m *Auth) LoadUser(next http.Handler) http.Handler {
 		switch {
 		case err == nil:
 			r = r.WithContext(WithUser(r.Context(), user))
+		case errors.Is(err, service.ErrSessionExpired):
+			m.cookie.Clear(w)
+			r = r.WithContext(withSessionExpired(r.Context()))
 		case errors.Is(err, service.ErrSessionInvalid),
-			errors.Is(err, service.ErrSessionExpired),
 			errors.Is(err, service.ErrAccountSuspended):
 			m.cookie.Clear(w)
 		default:
@@ -60,9 +62,16 @@ func (m *Auth) LoadUser(next http.Handler) http.Handler {
 func (m *Auth) RequireAuth(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if UserFrom(r.Context()) == nil {
-			target := "/login"
+			q := url.Values{}
 			if r.Method == http.MethodGet {
-				target += "?next=" + url.QueryEscape(r.URL.RequestURI())
+				q.Set("next", r.URL.RequestURI())
+			}
+			if SessionExpired(r.Context()) {
+				q.Set("expired", "1")
+			}
+			target := "/login"
+			if len(q) > 0 {
+				target += "?" + q.Encode()
 			}
 			http.Redirect(w, r, target, http.StatusSeeOther)
 			return
