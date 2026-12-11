@@ -30,6 +30,7 @@ import (
 	"github.com/nexusknox/bookly/internal/render"
 	"github.com/nexusknox/bookly/internal/repository"
 	"github.com/nexusknox/bookly/internal/service"
+	"github.com/nexusknox/bookly/internal/storage"
 	"github.com/nexusknox/bookly/migrations"
 	"github.com/nexusknox/bookly/web"
 )
@@ -107,17 +108,30 @@ func serve(ctx context.Context, cfg *config.Config, db *sql.DB, logger *slog.Log
 	if err != nil {
 		return err
 	}
+	images, err := storage.NewImageDir(cfg.Upload.BusinessImageDir, cfg.Upload.MaxUploadSize)
+	if err != nil {
+		return err
+	}
+	logger.Info("storing uploads", "dir", images.Dir(), "max_bytes", images.MaxBytes())
+
+	users := repository.NewUserRepository(db)
+	businesses := repository.NewBusinessRepository(db)
+	services := repository.NewServiceRepository(db)
+	businessImages := repository.NewBusinessImageRepository(db)
+
 	h := handlers.New(handlers.Deps{
-		Auth: authSvc,
-		Dashboards: service.NewDashboardService(
-			repository.NewUserRepository(db),
-			repository.NewBusinessRepository(db),
-		),
-		Renderer:   renderer,
-		Cookie:     middleware.SessionCookie{Name: cfg.Session.CookieName, Secure: cfg.App.IsProduction()},
-		Logger:     logger,
-		DB:         db,
-		Production: cfg.App.IsProduction(),
+		Auth:           authSvc,
+		Dashboards:     service.NewDashboardService(users, businesses),
+		Businesses:     service.NewBusinessService(businesses, services, businessImages, images, logger),
+		Catalog:        service.NewCatalogService(businesses, services),
+		Directory:      service.NewDirectoryService(businesses, services, businessImages),
+		Uploads:        images.Handler(),
+		MaxUploadBytes: images.MaxBytes(),
+		Renderer:       renderer,
+		Cookie:         middleware.SessionCookie{Name: cfg.Session.CookieName, Secure: cfg.App.IsProduction()},
+		Logger:         logger,
+		DB:             db,
+		Production:     cfg.App.IsProduction(),
 	})
 
 	scheduler := jobs.NewScheduler(logger)
