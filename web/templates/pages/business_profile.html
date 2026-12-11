@@ -1,0 +1,90 @@
+{{define "content"}}
+{{$b := .Data.Business}}
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb small">
+        <li class="breadcrumb-item"><a href="/businesses">Businesses</a></li>
+        <li class="breadcrumb-item"><a href="/businesses?category={{$b.Category}}">{{$b.CategoryLabel}}</a></li>
+        <li class="breadcrumb-item active" aria-current="page">{{$b.Name}}</li>
+    </ol>
+</nav>
+
+<div class="d-flex align-items-center gap-3 mb-4">
+    {{template "businessLogo" $b}}
+    <div>
+        <h1 class="h3 mb-1">{{$b.Name}}</h1>
+        <p class="text-muted mb-0">{{$b.CategoryLabel}}{{with $b.Location}} · {{.}}{{end}}</p>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        {{with $b.Description}}
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-body">
+                <h2 class="h5">About</h2>
+                <p class="mb-0 text-pre-line">{{.}}</p>
+            </div>
+        </div>
+        {{end}}
+
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-body">
+                <h2 class="h5">Services</h2>
+                {{with .Data.Services}}
+                <ul class="list-group list-group-flush">
+                    {{range .}}
+                    <li class="list-group-item px-0 d-flex justify-content-between align-items-start gap-3">
+                        <div>
+                            <div class="fw-semibold">{{.Name}}</div>
+                            {{with .Description}}<div class="small text-muted text-pre-line">{{.}}</div>{{end}}
+                        </div>
+                        <div class="text-end text-nowrap">
+                            <div class="fw-semibold">{{money .PriceCents $b.Currency}}</div>
+                            <div class="small text-muted">{{.DurationLabel}}</div>
+                        </div>
+                    </li>
+                    {{end}}
+                </ul>
+                <p class="small text-muted mt-3 mb-0">Online booking is coming soon.</p>
+                {{else}}
+                <p class="text-muted mb-0">This business hasn't published any services yet.</p>
+                {{end}}
+            </div>
+        </div>
+
+        {{with .Data.Images}}
+        <div class="card border-0 shadow-sm">
+            <div class="card-body">
+                <h2 class="h5">Gallery</h2>
+                <div class="row g-3">
+                    {{range .}}
+                    <div class="col-6 col-md-4">
+                        <figure class="figure mb-0 w-100">
+                            <img src="{{.URL}}" alt="{{if .Caption}}{{.Caption}}{{else}}Photo of {{$b.Name}}{{end}}" class="gallery-thumb rounded border w-100" loading="lazy">
+                            {{with .Caption}}<figcaption class="figure-caption mt-1">{{.}}</figcaption>{{end}}
+                        </figure>
+                    </div>
+                    {{end}}
+                </div>
+            </div>
+        </div>
+        {{end}}
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body">
+                <h2 class="h5">Contact &amp; location</h2>
+                <dl class="small mb-0">
+                    {{with $b.Address}}<dt class="text-muted fw-normal">Address</dt><dd>{{.}}<br>{{$b.Location}}{{with $b.PostalCode}} {{.}}{{end}}</dd>
+                    {{else}}{{with $b.Location}}<dt class="text-muted fw-normal">Location</dt><dd>{{.}}</dd>{{end}}{{end}}
+                    {{with $b.Phone}}<dt class="text-muted fw-normal">Phone</dt><dd><a href="tel:{{.}}">{{.}}</a></dd>{{end}}
+                    {{with $b.Email}}<dt class="text-muted fw-normal">Email</dt><dd class="text-break"><a href="mailto:{{.}}">{{.}}</a></dd>{{end}}
+                    {{with $b.Website}}<dt class="text-muted fw-normal">Website</dt><dd class="text-break"><a href="{{.}}" rel="nofollow noopener" target="_blank">{{.}}</a></dd>{{end}}
+                    <dt class="text-muted fw-normal">Time zone</dt><dd class="mb-0">{{$b.Timezone}}</dd>
+                </dl>
+            </div>
+        </div>
+    </div>
+</div>
+{{end}}

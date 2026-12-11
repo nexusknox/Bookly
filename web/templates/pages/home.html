@@ -6,11 +6,11 @@
         service providers. Find a business, pick a time that suits you, and you're booked.
     </p>
     <div class="d-flex gap-2 justify-content-center mt-4">
+        <a href="/businesses" class="btn btn-primary btn-lg px-4">Browse businesses</a>
         {{if .CurrentUser}}
-            <a href="/dashboard" class="btn btn-primary btn-lg px-4">Go to your dashboard</a>
+            <a href="/dashboard" class="btn btn-outline-secondary btn-lg px-4">Go to your dashboard</a>
         {{else}}
-            <a href="/register" class="btn btn-primary btn-lg px-4">Get started</a>
-            <a href="/login" class="btn btn-outline-secondary btn-lg px-4">Log in</a>
+            <a href="/register" class="btn btn-outline-secondary btn-lg px-4">Get started</a>
         {{end}}
     </div>
 </section>

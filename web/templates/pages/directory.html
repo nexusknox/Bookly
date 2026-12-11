@@ -1,0 +1,66 @@
+{{define "content"}}
+{{$d := .Data}}
+<div class="mb-4">
+    <h1 class="h3 mb-1">Find a business</h1>
+    <p class="text-muted mb-0">Browse barbershops, salons, clinics, tutors and more.</p>
+</div>
+
+<form method="get" action="/businesses" class="card border-0 shadow-sm mb-4" role="search">
+    <div class="card-body row g-2 align-items-end">
+        <div class="col-md-6">
+            <label class="form-label small" for="q">Business name</label>
+            <input class="form-control" type="search" id="q" name="q" maxlength="100" value="{{$d.Query}}" placeholder="e.g. Fresh Cuts">
+        </div>
+        <div class="col-md-4">
+            <label class="form-label small" for="category">Category</label>
+            <select class="form-select" id="category" name="category">
+                <option value="">All categories</option>
+                {{range categories}}
+                    <option value="{{.Slug}}"{{if eq .Slug $d.Category}} selected{{end}}>{{.Label}}</option>
+                {{end}}
+            </select>
+        </div>
+        <div class="col-md-2 d-grid">
+            <button class="btn btn-primary" type="submit">Search</button>
+        </div>
+    </div>
+</form>
+
+<p class="text-muted small" aria-live="polite">
+    {{if $d.Total}}{{$d.Total}} business{{if ne $d.Total 1}}es{{end}} found{{if $d.Query}} for “{{$d.Query}}”{{end}}{{if $d.Category}} in {{categoryLabel $d.Category}}{{end}}{{end}}
+</p>
+
+{{with $d.Businesses}}
+<div class="row g-3">
+    {{range .}}
+    <div class="col-md-6 col-lg-4">
+        <a href="/businesses/{{.Slug}}" class="card border-0 shadow-sm h-100 text-reset text-decoration-none business-card">
+            <div class="card-body d-flex gap-3">
+                {{template "businessLogo" .}}
+                <div class="min-w-0">
+                    <h2 class="h6 mb-1 text-truncate">{{.Name}}</h2>
+                    <div class="small text-muted">{{.CategoryLabel}}{{with .Location}} · {{.}}{{end}}</div>
+                    {{with .Description}}<p class="small mb-0 mt-2 text-clamp-2">{{.}}</p>{{end}}
+                </div>
+            </div>
+        </a>
+    </div>
+    {{end}}
+</div>
+{{else}}
+<div class="card border-0 shadow-sm">
+    <div class="card-body text-center text-muted py-5">
+        <p class="mb-1">No businesses match your search.</p>
+        {{if or $d.Query $d.Category}}<a href="/businesses" class="small">Clear filters</a>{{end}}
+    </div>
+</div>
+{{end}}
+
+{{if or $d.PrevURL $d.NextURL}}
+<nav class="d-flex justify-content-between align-items-center mt-4" aria-label="Pagination">
+    {{if $d.PrevURL}}<a class="btn btn-outline-secondary btn-sm" href="{{$d.PrevURL}}" rel="prev">&larr; Previous</a>{{else}}<span></span>{{end}}
+    <span class="small text-muted">Page {{$d.Page}} of {{$d.TotalPages}}</span>
+    {{if $d.NextURL}}<a class="btn btn-outline-secondary btn-sm" href="{{$d.NextURL}}" rel="next">Next &rarr;</a>{{else}}<span></span>{{end}}
+</nav>
+{{end}}
+{{end}}
