@@ -129,4 +129,23 @@ var funcs = template.FuncMap{
 	"isRole": func(u *models.User, role string) bool {
 		return u != nil && string(u.Role) == role
 	},
+	"money":         models.FormatMoney,
+	"minutes":       models.FormatMinutes,
+	"categoryLabel": models.CategoryLabel,
+	"categories":    func() []models.Category { return models.Categories },
+	"currencies":    func() []string { return models.Currencies },
+	"timezones":     func() []string { return commonTimezones },
+}
+
+// commonTimezones are suggested in the business form. Any IANA zone is
+// accepted; this list only feeds the input's autocomplete.
+var commonTimezones = []string{
+	"UTC",
+	"Africa/Accra", "Africa/Cairo", "Africa/Johannesburg", "Africa/Lagos", "Africa/Nairobi",
+	"America/Chicago", "America/Denver", "America/Los_Angeles", "America/Mexico_City",
+	"America/New_York", "America/Sao_Paulo", "America/Toronto",
+	"Asia/Dubai", "Asia/Kolkata", "Asia/Singapore", "Asia/Tokyo",
+	"Australia/Melbourne", "Australia/Sydney",
+	"Europe/Berlin", "Europe/London", "Europe/Madrid", "Europe/Paris", "Europe/Zurich",
+	"Pacific/Auckland",
 }
