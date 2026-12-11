@@ -1,6 +1,6 @@
 # TODO
 
-## Known gaps after Phase 1
+## Known gaps
 
 These are intentional deferrals. Each is scheduled for a later phase.
 
@@ -13,8 +13,19 @@ These are intentional deferrals. Each is scheduled for a later phase.
 - [ ] **Welcome email** on registration (Phase 5).
 - [ ] **Admin user management:** list, suspend and reactivate users (Phase 9). The schema and
       auth layer already enforce suspension.
-- [ ] Business profile creation for owners (Phase 2). The owner dashboard already lists the
-      owner's businesses from the database.
+- [x] Business profile creation for owners (Phase 2).
+- [ ] **Admin business suspension UI** (Phase 9). Owners already cannot lift a suspension.
+- [ ] **Orphaned upload files.** If deleting a file fails after its database row is removed, the
+      file stays on disk (this is logged). A periodic sweep could remove unreferenced files.
+- [ ] **Service deletion with appointments** (Phase 4). Appointments should keep a snapshot and
+      reference services with `ON DELETE RESTRICT`. Once they exist, deleting a booked service
+      should fail with a hint to deactivate it instead.
+- [ ] **Gallery limit race.** The 12-image limit is checked before insert, so two simultaneous
+      uploads could exceed it by one. This is harmless, but a row lock would make it exact.
+- [ ] **Directory search scaling.** Substring search uses `ILIKE` and scans active businesses.
+      Consider `pg_trgm` or full-text search with location, rating and service filters (Phase 8).
+- [ ] **Image resizing/thumbnails.** Originals are served as uploaded (size-limited).
+- [ ] Owner preview of an inactive business's public page.
 
 ## Possible improvements (not in the spec yet)
 
@@ -26,7 +37,7 @@ These are intentional deferrals. Each is scheduled for a later phase.
 
 ## Upcoming phases
 
-- [ ] **Phase 2:** business and service management, public business directory
+- [x] **Phase 2:** business and service management, public business directory
 - [ ] **Phase 3:** scheduling and availability engine (timezones, DST, concurrency-safe booking)
 - [ ] **Phase 4:** appointment booking and status workflow
 - [ ] **Phase 5:** email notifications and reminder worker
