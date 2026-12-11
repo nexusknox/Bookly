@@ -12,7 +12,7 @@ It is a server-rendered Go web application backed by PostgreSQL.
 | Phase | Scope | Status |
 |-------|-------|--------|
 | 1 | Project foundation and authentication | **Complete** |
-| 2 | Business and service management | Not started |
+| 2 | Business and service management | **Complete** |
 | 3 | Scheduling and availability engine | Not started |
 | 4 | Appointment booking | Not started |
 | 5 | Notifications | Not started |
@@ -45,10 +45,11 @@ internal/
   repository/          all SQL (parameterized queries only)
   auth/                password hashing and session tokens
   validation/          input validation helpers
-  service/             business logic (auth, dashboards)
+  service/             business logic (auth, dashboards, businesses, services, directory)
   middleware/          logging, recovery, security headers, authn/authz
   handlers/            thin HTTP handlers and routes
   render/              html/template rendering
+  storage/             uploaded image storage (local disk)
   jobs/                background task scheduler
   testutil/            in-memory stores and test DB helper (tests only)
 migrations/            versioned SQL migrations (embedded in the binary)
@@ -97,6 +98,32 @@ The request path is **handler → service → repository → PostgreSQL**.
 - **Roles:** customer and business owner are self-registered. Administrators can only be created
   with the `create-admin` CLI command.
 
+### Business and service management (Phase 2)
+
+- **Ownership:** owner routes live under `/dashboard/businesses` and are limited to the
+  `business_owner` role. Every service method also takes the signed-in owner's ID and loads the
+  business first. A business owned by someone else is reported as *not found* (HTTP 404), so its
+  existence is not revealed. Repository writes repeat the check in SQL
+  (`WHERE id = $1 AND owner_id = $2`), and service and image queries are always scoped by
+  business ID. A service ID from one business can never reach another business's service.
+- **Status:** owners can activate or deactivate a business. Only active businesses and active
+  services appear in the public directory. Administrators suspend businesses (Phase 9). An owner
+  cannot reactivate a suspended business, and the SQL refuses to do so too.
+- **Slugs:** generated from the name when the business is created (`fresh-cuts`, then
+  `fresh-cuts-2`, …). They stay the same when the business is renamed, so links keep working.
+- **Services:** prices are stored in minor units (`price_cents`) in the business's currency.
+  Durations, preparation time (`buffer_before_minutes`) and clean-up time
+  (`buffer_after_minutes`) are whole minutes. Names are unique per business, case-insensitively.
+  Services can be deactivated (hidden from customers) or deleted.
+- **Uploads:** logos and gallery images (up to 12 per business) go to `BUSINESS_IMAGE_DIR`.
+  Each upload is limited to `MAX_UPLOAD_SIZE` bytes. The type is detected from the file
+  contents, never from the client's name or header, and only JPEG, PNG and WebP up to
+  8000×8000 px are accepted. Files are stored under random names (`<32 hex>.png`). They are
+  served from `/uploads/{name}` with a fixed `Content-Type`, `nosniff` and a sandboxing CSP.
+  Only names in that format are served.
+- **Directory:** case-insensitive name search (LIKE wildcards in the query are escaped),
+  category filter and pages of 12, ordered by name.
+
 ### Migrations
 
 `bookly migrate up|down|status` applies the numbered files in `migrations/`
@@ -108,13 +135,15 @@ The request path is **handler → service → repository → PostgreSQL**.
   been applied is an error, so add a new migration instead.
 - The server refuses to start while migrations are pending.
 
-### Database schema (Phase 1)
+### Database schema
 
 | Table | Purpose | Key constraints |
 |-------|---------|-----------------|
 | `users` | Accounts | Unique `email` (stored lower-case, enforced by a CHECK). `role` ∈ customer/business_owner/admin. `status` ∈ active/suspended. |
 | `sessions` | Login sessions | Unique `token_hash` (32 bytes). FK `user_id → users` with `ON DELETE CASCADE`. Indexed `expires_at`. |
-| `businesses` | Business profiles | FK `owner_id → users` with `ON DELETE RESTRICT`. Unique `slug` (validated format). `status` ∈ active/inactive/suspended. IANA `timezone`. |
+| `businesses` | Business profiles | FK `owner_id → users` with `ON DELETE RESTRICT`. Unique `slug` (validated format). `status` ∈ active/inactive/suspended. IANA `timezone`, ISO `currency`, category and logo file name formats, field length limits. Partial index on `lower(name)` for active businesses. |
+| `services` | Services a business offers | FK `business_id → businesses` with `ON DELETE CASCADE`. Unique `(business_id, lower(name))`. Price 0–1,000,000.00, duration 5–720 min, buffers 0–240 min. |
+| `business_images` | Gallery images | FK `business_id → businesses` with `ON DELETE CASCADE`. Unique random `filename`. `content_type` ∈ jpeg/png/webp. |
 
 Every table has `created_at` and `updated_at` (`TIMESTAMPTZ`). A trigger keeps `updated_at`
 current.
@@ -167,7 +196,7 @@ variable is missing or invalid, the app exits with a message listing every probl
 | `SESSION_DURATION` | | `24h` | Go duration, minimum `1m` |
 | `SESSION_CLEANUP_INTERVAL` | | `1h` | |
 | `SMTP_*` | | | Used from Phase 5 |
-| `BUSINESS_IMAGE_DIR` / `MAX_UPLOAD_SIZE` | | `./uploads` / 5 MiB | Used from Phase 2 |
+| `BUSINESS_IMAGE_DIR` / `MAX_UPLOAD_SIZE` | | `./uploads` / 5 MiB | Upload directory (created if missing; back it up) and per-image byte limit |
 
 ### 3. Migrate, create an admin, run
 
@@ -189,6 +218,10 @@ Open http://localhost:8080.
 | `/dashboard/customer` | Customers |
 | `/dashboard/business` | Business owners |
 | `/admin` | Administrators |
+| `/businesses?q=&category=&page=` | Public directory |
+| `/businesses/{slug}` | Public business profile (active businesses only) |
+| `/dashboard/businesses/new`, `/dashboard/businesses/{id}` | Business owners: create and manage a business, its services, logo and gallery |
+| `/uploads/{name}` | Uploaded images |
 | `/healthz` | Health check: returns 200 when the database is reachable |
 
 ## Testing
@@ -202,7 +235,7 @@ make test-integration   # also runs PostgreSQL tests against bookly_test
 - **They wipe that database's `public` schema.** As a safeguard, they refuse to run unless the
   database name contains `test`.
 
-Phase 1 test coverage:
+Test coverage:
 
 | Area | Where |
 |------|-------|
@@ -217,6 +250,12 @@ Phase 1 test coverage:
 | Repositories, constraints, cascades, triggers | `repository/repository_test.go` |
 | Migration round trip and checksum verification | `database/*_test.go` |
 | Configuration loading and validation | `config/config_test.go` |
+| Business ownership: other owners get 404 and nothing changes (service, SQL and HTTP layers) | `service/business_test.go`, `service/catalog_test.go`, `repository/catalog_test.go`, `handlers/business_test.go` |
+| Business create/edit/validation, slugs, activate/deactivate, suspension | `service/business_test.go`, `handlers/business_test.go` |
+| Service create/edit/deactivate/delete, validation, duplicate names | `service/catalog_test.go`, `handlers/business_test.go`, `repository/catalog_test.go` |
+| Directory search, category filter, pagination, LIKE escaping, inactive hiding | `service/directory_test.go`, `repository/catalog_test.go`, `handlers/directory_test.go` |
+| Image upload validation, storage and serving | `storage/images_test.go`, `service/business_test.go`, `handlers/business_test.go` |
+| Phase 2 migrations roll back and re-apply | `database/migrate_integration_test.go` |
 
 ## Development
 
