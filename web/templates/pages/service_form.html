@@ -1,0 +1,62 @@
+{{define "content"}}
+{{$b := .Data.Business}}{{$s := .Data.Service}}
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb small">
+        <li class="breadcrumb-item"><a href="/dashboard/business">Dashboard</a></li>
+        <li class="breadcrumb-item"><a href="/dashboard/businesses/{{$b.ID}}">{{$b.Name}}</a></li>
+        <li class="breadcrumb-item active" aria-current="page">{{if $s}}Edit service{{else}}New service{{end}}</li>
+    </ol>
+</nav>
+
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body p-4">
+                <h1 class="h3 mb-4">{{if $s}}Edit {{$s.Name}}{{else}}Add a service{{end}}</h1>
+                <form method="post" novalidate
+                      action="/dashboard/businesses/{{$b.ID}}/services{{if $s}}/{{$s.ID}}/edit{{end}}">
+                    {{template "textInput" (field $ "name" "Service name" "text" 120 true "e.g. Haircut, Teeth cleaning, Math lesson")}}
+                    <div class="mb-3">
+                        <label class="form-label" for="description">Description</label>
+                        <textarea class="form-control{{if index .Errors "description"}} is-invalid{{end}}" id="description"
+                                  name="description" rows="3" maxlength="2000">{{index .Form "description"}}</textarea>
+                        {{template "fieldError" (index .Errors "description")}}
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label" for="price">Price <span class="text-danger" aria-hidden="true">*</span></label>
+                            <div class="input-group has-validation">
+                                <span class="input-group-text">{{$b.Currency}}</span>
+                                <input class="form-control{{if index .Errors "price"}} is-invalid{{end}}" id="price" name="price"
+                                       type="text" inputmode="decimal" maxlength="15" required placeholder="0.00"
+                                       value="{{index .Form "price"}}">
+                                {{template "fieldError" (index .Errors "price")}}
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            {{template "textInput" (field $ "duration_minutes" "Duration (minutes)" "number" 0 true "Between 5 and 720 minutes.")}}
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6">
+                            {{template "textInput" (field $ "buffer_before_minutes" "Preparation time (minutes)" "number" 0 false "Blocked before each appointment. Optional.")}}
+                        </div>
+                        <div class="col-md-6">
+                            {{template "textInput" (field $ "buffer_after_minutes" "Buffer after (minutes)" "number" 0 false "Clean-up time after each appointment. Optional.")}}
+                        </div>
+                    </div>
+                    <div class="form-check form-switch mb-4">
+                        <input class="form-check-input" type="checkbox" role="switch" id="is_active" name="is_active" value="true"
+                               {{if index .Form "is_active"}}checked{{end}}>
+                        <label class="form-check-label" for="is_active">Visible to customers</label>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <button class="btn btn-primary" type="submit">{{if $s}}Save changes{{else}}Add service{{end}}</button>
+                        <a class="btn btn-outline-secondary" href="/dashboard/businesses/{{$b.ID}}">Cancel</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{{end}}

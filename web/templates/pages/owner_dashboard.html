@@ -1,7 +1,10 @@
 {{define "content"}}
-<div class="mb-4">
-    <h1 class="h3 mb-1">Business dashboard</h1>
-    <p class="text-muted mb-0">Signed in as {{.CurrentUser.FullName}}</p>
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+        <h1 class="h3 mb-1">Business dashboard</h1>
+        <p class="text-muted mb-0">Signed in as {{.CurrentUser.FullName}}</p>
+    </div>
+    <a class="btn btn-primary" href="/dashboard/businesses/new">Add a business</a>
 </div>
 
 <div class="card border-0 shadow-sm">
@@ -11,20 +14,17 @@
             <div class="table-responsive">
                 <table class="table align-middle mb-0">
                     <thead>
-                    <tr><th>Name</th><th>Category</th><th>City</th><th>Status</th><th>Created</th></tr>
+                    <tr><th>Name</th><th>Category</th><th>City</th><th>Status</th><th>Created</th><th></th></tr>
                     </thead>
                     <tbody>
                     {{range .}}
                         <tr>
-                            <td class="fw-semibold">{{.Name}}</td>
-                            <td>{{.Category}}</td>
+                            <td class="fw-semibold"><a href="/dashboard/businesses/{{.ID}}" class="text-reset">{{.Name}}</a></td>
+                            <td>{{.CategoryLabel}}</td>
                             <td>{{.City}}</td>
-                            <td>
-                                <span class="badge {{if eq .Status "active"}}text-bg-success{{else if eq .Status "suspended"}}text-bg-danger{{else}}text-bg-secondary{{end}}">
-                                    {{.Status}}
-                                </span>
-                            </td>
+                            <td>{{template "statusBadge" .Status}}</td>
                             <td>{{date .CreatedAt}}</td>
+                            <td class="text-end"><a class="btn btn-outline-primary btn-sm" href="/dashboard/businesses/{{.ID}}">Manage</a></td>
                         </tr>
                     {{end}}
                     </tbody>
@@ -32,8 +32,8 @@
             </div>
         {{else}}
             <div class="text-center text-muted py-5">
-                <p class="mb-1">You haven't added a business yet.</p>
-                <p class="small mb-0">Business profile management is coming in the next release.</p>
+                <p class="mb-2">You haven't added a business yet.</p>
+                <a class="btn btn-primary btn-sm" href="/dashboard/businesses/new">Create your business profile</a>
             </div>
         {{end}}
     </div>

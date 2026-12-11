@@ -1,0 +1,94 @@
+{{define "content"}}
+{{$b := .Data.Business}}
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb small">
+        <li class="breadcrumb-item"><a href="/dashboard/business">Dashboard</a></li>
+        {{with $b}}<li class="breadcrumb-item"><a href="/dashboard/businesses/{{.ID}}">{{.Name}}</a></li>{{end}}
+        <li class="breadcrumb-item active" aria-current="page">{{if $b}}Edit details{{else}}New business{{end}}</li>
+    </ol>
+</nav>
+
+<div class="row justify-content-center">
+    <div class="col-lg-9">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body p-4">
+                <h1 class="h3 mb-1">{{if $b}}Edit business details{{else}}Add your business{{end}}</h1>
+                <p class="text-muted mb-4">Fields marked <span class="text-danger">*</span> are required.</p>
+
+                <form method="post" action="{{if $b}}/dashboard/businesses/{{$b.ID}}/edit{{else}}/dashboard/businesses{{end}}" novalidate>
+                    <h2 class="h6 text-uppercase text-muted mb-3">Profile</h2>
+                    <div class="row">
+                        <div class="col-md-7">
+                            {{template "textInput" (field $ "name" "Business name" "text" 120 true "")}}
+                        </div>
+                        <div class="col-md-5 mb-3">
+                            <label class="form-label" for="category">Category <span class="text-danger" aria-hidden="true">*</span></label>
+                            {{$cat := index .Form "category"}}
+                            <select class="form-select{{if index .Errors "category"}} is-invalid{{end}}" id="category" name="category" required>
+                                <option value="">Choose…</option>
+                                {{range categories}}
+                                    <option value="{{.Slug}}"{{if eq .Slug $cat}} selected{{end}}>{{.Label}}</option>
+                                {{end}}
+                            </select>
+                            {{template "fieldError" (index .Errors "category")}}
+                        </div>
+                    </div>
+                    <div class="mb-4">
+                        <label class="form-label" for="description">Description</label>
+                        <textarea class="form-control{{if index .Errors "description"}} is-invalid{{end}}" id="description"
+                                  name="description" rows="4" maxlength="2000">{{index .Form "description"}}</textarea>
+                        <div class="form-text">Tell customers what makes your business special.</div>
+                        {{template "fieldError" (index .Errors "description")}}
+                    </div>
+
+                    <h2 class="h6 text-uppercase text-muted mb-3">Contact</h2>
+                    <div class="row">
+                        <div class="col-md-4">{{template "textInput" (field $ "email" "Email" "email" 254 false "")}}</div>
+                        <div class="col-md-4">{{template "textInput" (field $ "phone" "Phone" "tel" 30 false "")}}</div>
+                        <div class="col-md-4">{{template "textInput" (field $ "website" "Website" "url" 200 false "e.g. https://example.com")}}</div>
+                    </div>
+
+                    <h2 class="h6 text-uppercase text-muted mb-3 mt-2">Location</h2>
+                    {{template "textInput" (field $ "address" "Street address" "text" 200 false "")}}
+                    <div class="row">
+                        <div class="col-md-4">{{template "textInput" (field $ "city" "City" "text" 100 false "")}}</div>
+                        <div class="col-md-4">{{template "textInput" (field $ "region" "State / region" "text" 100 false "")}}</div>
+                        <div class="col-md-4">{{template "textInput" (field $ "postal_code" "Postal code" "text" 20 false "")}}</div>
+                    </div>
+                    {{template "textInput" (field $ "country" "Country" "text" 100 false "")}}
+
+                    <h2 class="h6 text-uppercase text-muted mb-3 mt-2">Settings</h2>
+                    <div class="row">
+                        <div class="col-md-7 mb-3">
+                            <label class="form-label" for="timezone">Time zone <span class="text-danger" aria-hidden="true">*</span></label>
+                            <input class="form-control{{if index .Errors "timezone"}} is-invalid{{end}}" id="timezone" name="timezone"
+                                   type="text" list="timezoneList" maxlength="64" required autocomplete="off"
+                                   value="{{index .Form "timezone"}}" aria-describedby="timezoneHelp">
+                            <datalist id="timezoneList">
+                                {{range timezones}}<option value="{{.}}">{{end}}
+                            </datalist>
+                            <div id="timezoneHelp" class="form-text">An IANA time zone such as Africa/Nairobi or Europe/London.</div>
+                            {{template "fieldError" (index .Errors "timezone")}}
+                        </div>
+                        <div class="col-md-5 mb-3">
+                            <label class="form-label" for="currency">Currency <span class="text-danger" aria-hidden="true">*</span></label>
+                            {{$cur := index .Form "currency"}}
+                            <select class="form-select{{if index .Errors "currency"}} is-invalid{{end}}" id="currency" name="currency" required>
+                                {{range currencies}}
+                                    <option value="{{.}}"{{if eq . $cur}} selected{{end}}>{{.}}</option>
+                                {{end}}
+                            </select>
+                            {{template "fieldError" (index .Errors "currency")}}
+                        </div>
+                    </div>
+
+                    <div class="d-flex gap-2 mt-3">
+                        <button class="btn btn-primary" type="submit">{{if $b}}Save changes{{else}}Create business{{end}}</button>
+                        <a class="btn btn-outline-secondary" href="{{if $b}}/dashboard/businesses/{{$b.ID}}{{else}}/dashboard/business{{end}}">Cancel</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{{end}}

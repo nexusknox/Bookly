@@ -1,0 +1,175 @@
+{{define "content"}}
+{{$b := .Data.Business}}{{$d := .Data}}
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb small">
+        <li class="breadcrumb-item"><a href="/dashboard/business">Dashboard</a></li>
+        <li class="breadcrumb-item active" aria-current="page">{{$b.Name}}</li>
+    </ol>
+</nav>
+
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+    <div class="d-flex align-items-center gap-3">
+        {{template "businessLogo" $b}}
+        <div>
+            <h1 class="h3 mb-1">{{$b.Name}} {{template "statusBadge" $b.Status}}</h1>
+            <p class="text-muted mb-0">{{$b.CategoryLabel}}{{with $b.Location}} · {{.}}{{end}}</p>
+        </div>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        {{if $b.IsActive}}
+            <a class="btn btn-outline-primary btn-sm" href="/businesses/{{$b.Slug}}">View public page</a>
+        {{end}}
+        <a class="btn btn-outline-secondary btn-sm" href="/dashboard/businesses/{{$b.ID}}/edit">Edit details</a>
+        {{if not $b.IsSuspended}}
+            <form method="post" action="/dashboard/businesses/{{$b.ID}}/status" class="d-inline"
+                  {{if $b.IsActive}}data-confirm="Hide this business from the public directory?"{{end}}>
+                <input type="hidden" name="active" value="{{if $b.IsActive}}false{{else}}true{{end}}">
+                <button type="submit" class="btn btn-sm {{if $b.IsActive}}btn-outline-danger{{else}}btn-success{{end}}">
+                    {{if $b.IsActive}}Deactivate{{else}}Activate{{end}}
+                </button>
+            </form>
+        {{end}}
+    </div>
+</div>
+
+{{if $b.IsSuspended}}
+<div class="alert alert-danger">This business has been suspended by an administrator and is hidden from customers.</div>
+{{else if not $b.IsActive}}
+<div class="alert alert-secondary">This business is inactive and hidden from the public directory.</div>
+{{end}}
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h2 class="h5 mb-0">Services</h2>
+                    <a class="btn btn-primary btn-sm" href="/dashboard/businesses/{{$b.ID}}/services/new">Add service</a>
+                </div>
+                {{with $d.Services}}
+                <div class="table-responsive">
+                    <table class="table align-middle mb-0">
+                        <thead>
+                        <tr><th>Service</th><th>Duration</th><th class="text-end">Price</th><th>Status</th><th class="text-end">Actions</th></tr>
+                        </thead>
+                        <tbody>
+                        {{range .}}
+                            <tr>
+                                <td>
+                                    <div class="fw-semibold">{{.Name}}</div>
+                                    {{if or .BufferBeforeMinutes .BufferAfterMinutes}}
+                                        <div class="small text-muted">
+                                            {{if .BufferBeforeMinutes}}{{minutes .BufferBeforeMinutes}} prep{{end}}
+                                            {{if and .BufferBeforeMinutes .BufferAfterMinutes}}·{{end}}
+                                            {{if .BufferAfterMinutes}}{{minutes .BufferAfterMinutes}} buffer{{end}}
+                                        </div>
+                                    {{end}}
+                                </td>
+                                <td>{{.DurationLabel}}</td>
+                                <td class="text-end">{{money .PriceCents $b.Currency}}</td>
+                                <td>{{if .IsActive}}<span class="badge text-bg-success">active</span>{{else}}<span class="badge text-bg-secondary">inactive</span>{{end}}</td>
+                                <td class="text-end text-nowrap">
+                                    <a class="btn btn-outline-secondary btn-sm" href="/dashboard/businesses/{{$b.ID}}/services/{{.ID}}/edit">Edit</a>
+                                    <form method="post" action="/dashboard/businesses/{{$b.ID}}/services/{{.ID}}/status" class="d-inline">
+                                        <input type="hidden" name="active" value="{{if .IsActive}}false{{else}}true{{end}}">
+                                        <button type="submit" class="btn btn-outline-secondary btn-sm">{{if .IsActive}}Deactivate{{else}}Activate{{end}}</button>
+                                    </form>
+                                    <form method="post" action="/dashboard/businesses/{{$b.ID}}/services/{{.ID}}/delete" class="d-inline"
+                                          data-confirm="Delete this service permanently?">
+                                        <button type="submit" class="btn btn-outline-danger btn-sm">Delete</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        {{end}}
+                        </tbody>
+                    </table>
+                </div>
+                {{else}}
+                <div class="text-center text-muted py-4">
+                    <p class="mb-1">No services yet.</p>
+                    <p class="small mb-0">Add the services you offer with their prices and durations.</p>
+                </div>
+                {{end}}
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm">
+            <div class="card-body">
+                <h2 class="h5">Gallery <span class="text-muted small fw-normal">({{len $d.Images}} of {{$d.MaxImages}})</span></h2>
+                {{with $d.Images}}
+                <div class="row g-3 mb-3">
+                    {{range .}}
+                    <div class="col-6 col-md-4">
+                        <figure class="figure mb-0 w-100">
+                            <img src="{{.URL}}" alt="{{if .Caption}}{{.Caption}}{{else}}Gallery image{{end}}" class="gallery-thumb rounded border w-100" loading="lazy">
+                            <figcaption class="figure-caption d-flex justify-content-between align-items-center mt-1">
+                                <span class="text-truncate me-2">{{.Caption}}</span>
+                                <form method="post" action="/dashboard/businesses/{{$b.ID}}/images/{{.ID}}/delete"
+                                      data-confirm="Delete this image?">
+                                    <button type="submit" class="btn btn-link btn-sm text-danger p-0">Delete</button>
+                                </form>
+                            </figcaption>
+                        </figure>
+                    </div>
+                    {{end}}
+                </div>
+                {{else}}
+                <p class="text-muted">No images yet. Photos of your space help customers choose you.</p>
+                {{end}}
+                {{if $d.CanAddImages}}
+                <form method="post" action="/dashboard/businesses/{{$b.ID}}/images" enctype="multipart/form-data" class="row g-2 align-items-end">
+                    <div class="col-md-5">
+                        <label class="form-label small" for="image">Image</label>
+                        <input class="form-control form-control-sm" type="file" id="image" name="image" accept="image/jpeg,image/png,image/webp" required>
+                    </div>
+                    <div class="col-md-5">
+                        <label class="form-label small" for="caption">Caption (optional)</label>
+                        <input class="form-control form-control-sm" type="text" id="caption" name="caption" maxlength="200">
+                    </div>
+                    <div class="col-md-2">
+                        <button class="btn btn-outline-primary btn-sm w-100" type="submit">Upload</button>
+                    </div>
+                    <div class="col-12 form-text">JPEG, PNG or WebP, up to {{$d.MaxUploadMB}} MB.</div>
+                </form>
+                {{end}}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-body">
+                <h2 class="h5">Logo</h2>
+                <form method="post" action="/dashboard/businesses/{{$b.ID}}/logo" enctype="multipart/form-data">
+                    <input class="form-control form-control-sm mb-2" type="file" name="logo" aria-label="Logo image"
+                           accept="image/jpeg,image/png,image/webp" required>
+                    <div class="form-text mb-2">Square images work best. JPEG, PNG or WebP, up to {{$d.MaxUploadMB}} MB.</div>
+                    <button class="btn btn-outline-primary btn-sm" type="submit">{{if $b.LogoFilename}}Replace logo{{else}}Upload logo{{end}}</button>
+                </form>
+                {{if $b.LogoFilename}}
+                <form method="post" action="/dashboard/businesses/{{$b.ID}}/logo/delete" class="mt-2" data-confirm="Remove the logo?">
+                    <button class="btn btn-link btn-sm text-danger p-0" type="submit">Remove logo</button>
+                </form>
+                {{end}}
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm">
+            <div class="card-body">
+                <h2 class="h5">Details</h2>
+                <dl class="small mb-0">
+                    <dt class="text-muted fw-normal">Public address</dt><dd class="text-break">/businesses/{{$b.Slug}}</dd>
+                    <dt class="text-muted fw-normal">Contact</dt>
+                    <dd>{{with $b.Email}}{{.}}<br>{{end}}{{with $b.Phone}}{{.}}<br>{{end}}{{with $b.Website}}{{.}}{{end}}
+                        {{if not (or $b.Email $b.Phone $b.Website)}}<span class="text-muted">Not set</span>{{end}}</dd>
+                    <dt class="text-muted fw-normal">Address</dt>
+                    <dd>{{with $b.Address}}{{.}}<br>{{end}}{{$b.Location}}{{with $b.PostalCode}} {{.}}{{end}}
+                        {{if not (or $b.Address $b.Location)}}<span class="text-muted">Not set</span>{{end}}</dd>
+                    <dt class="text-muted fw-normal">Time zone / currency</dt><dd>{{$b.Timezone}} · {{$b.Currency}}</dd>
+                    <dt class="text-muted fw-normal">Created</dt><dd class="mb-0">{{date $b.CreatedAt}}</dd>
+                </dl>
+            </div>
+        </div>
+    </div>
+</div>
+{{end}}
