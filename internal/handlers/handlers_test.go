@@ -18,6 +18,7 @@ import (
 	"github.com/nexusknox/bookly/internal/models"
 	"github.com/nexusknox/bookly/internal/render"
 	"github.com/nexusknox/bookly/internal/service"
+	"github.com/nexusknox/bookly/internal/storage"
 	"github.com/nexusknox/bookly/internal/testutil"
 	"github.com/nexusknox/bookly/web"
 )
@@ -31,7 +32,11 @@ type app struct {
 	store  *testutil.MemoryStore
 	clock  *testutil.Clock
 	authn  *service.AuthService
+	files  *storage.ImageDir
 }
+
+// testMaxUpload is the per-image upload limit used by the test server.
+const testMaxUpload = 64 << 10
 
 func newApp(t *testing.T) *app {
 	t.Helper()
@@ -47,17 +52,27 @@ func newApp(t *testing.T) *app {
 	if err != nil {
 		t.Fatal(err)
 	}
+	files, err := storage.NewImageDir(t.TempDir(), testMaxUpload)
+	if err != nil {
+		t.Fatal(err)
+	}
+	biz, services, images := store.Businesses(), store.Services(), store.Images()
 	h := handlers.New(handlers.Deps{
-		Auth:       authSvc,
-		Dashboards: service.NewDashboardService(store, store.Businesses()),
-		Renderer:   renderer,
-		Cookie:     middleware.SessionCookie{Name: "bookly_session"},
-		Logger:     logger,
-		DB:         okPinger{},
+		Auth:           authSvc,
+		Dashboards:     service.NewDashboardService(store, biz),
+		Businesses:     service.NewBusinessService(biz, services, images, files, logger),
+		Catalog:        service.NewCatalogService(biz, services),
+		Directory:      service.NewDirectoryService(biz, services, images),
+		Uploads:        files.Handler(),
+		MaxUploadBytes: files.MaxBytes(),
+		Renderer:       renderer,
+		Cookie:         middleware.SessionCookie{Name: "bookly_session"},
+		Logger:         logger,
+		DB:             okPinger{},
 	})
 	srv := httptest.NewServer(h.Routes(web.Static()))
 	t.Cleanup(srv.Close)
-	return &app{server: srv, store: store, clock: clock, authn: authSvc}
+	return &app{server: srv, store: store, clock: clock, authn: authSvc, files: files}
 }
 
 // client returns an HTTP client with its own cookie jar that does not
