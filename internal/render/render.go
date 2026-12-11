@@ -135,6 +135,34 @@ var funcs = template.FuncMap{
 	"categories":    func() []models.Category { return models.Categories },
 	"currencies":    func() []string { return models.Currencies },
 	"timezones":     func() []string { return commonTimezones },
+	"field":         newField,
+	"initial": func(s string) string {
+		for _, r := range s {
+			return strings.ToUpper(string(r))
+		}
+		return ""
+	},
+}
+
+// Field describes one form input for the "textInput" partial.
+type Field struct {
+	Name      string
+	Label     string
+	Type      string
+	Value     string
+	Error     string
+	MaxLength int
+	Required  bool
+	Help      string
+}
+
+// newField builds a Field whose value and error come from the page's
+// submitted form and validation errors.
+func newField(p *PageData, name, label, typ string, maxLength int, required bool, help string) Field {
+	return Field{
+		Name: name, Label: label, Type: typ, Value: p.Form[name], Error: p.Errors[name],
+		MaxLength: maxLength, Required: required, Help: help,
+	}
 }
 
 // commonTimezones are suggested in the business form. Any IANA zone is

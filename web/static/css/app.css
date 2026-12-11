@@ -18,3 +18,39 @@ body {
     padding-top: 0.75rem;
     padding-bottom: 0.75rem;
 }
+
+.business-logo {
+    width: 64px;
+    height: 64px;
+    flex-shrink: 0;
+    object-fit: cover;
+}
+
+.gallery-thumb {
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+}
+
+.business-card {
+    transition: box-shadow 0.15s ease-in-out;
+}
+
+.business-card:hover,
+.business-card:focus {
+    box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.08) !important;
+}
+
+.min-w-0 {
+    min-width: 0;
+}
+
+.text-pre-line {
+    white-space: pre-line;
+}
+
+.text-clamp-2 {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}

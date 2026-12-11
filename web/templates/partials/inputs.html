@@ -1,0 +1,17 @@
+{{/* textInput renders a labelled input whose value and error come from
+     .Form and .Errors. Usage:
+     {{template "textInput" (field $ "name" "Label" "text" 120 true "Help text")}} */}}
+{{define "textInput"}}
+<div class="mb-3">
+    <label class="form-label" for="{{.Name}}">{{.Label}}{{if .Required}} <span class="text-danger" aria-hidden="true">*</span>{{end}}</label>
+    <input class="form-control{{if .Error}} is-invalid{{end}}" id="{{.Name}}" name="{{.Name}}" type="{{.Type}}"
+           value="{{.Value}}"{{if .MaxLength}} maxlength="{{.MaxLength}}"{{end}}{{if .Required}} required{{end}}{{if .Help}} aria-describedby="{{.Name}}Help"{{end}}>
+    {{if .Help}}<div id="{{.Name}}Help" class="form-text">{{.Help}}</div>{{end}}
+    {{template "fieldError" .Error}}
+</div>
+{{end}}
+
+{{/* statusBadge renders a coloured business status label. */}}
+{{define "statusBadge"}}
+<span class="badge {{if eq . "active"}}text-bg-success{{else if eq . "suspended"}}text-bg-danger{{else}}text-bg-secondary{{end}}">{{.}}</span>
+{{end}}

@@ -1,0 +1,9 @@
+{{/* businessLogo renders a business's logo, or its initial when it has none.
+     Usage: {{template "businessLogo" .Business}} */}}
+{{define "businessLogo"}}
+{{if .LogoFilename}}
+    <img src="{{.LogoURL}}" alt="{{.Name}} logo" class="business-logo rounded border bg-white">
+{{else}}
+    <div class="business-logo rounded border bg-white d-flex align-items-center justify-content-center text-muted fs-3" aria-hidden="true">{{initial .Name}}</div>
+{{end}}
+{{end}}
