@@ -33,6 +33,9 @@ func (h *Handlers) Routes(static fs.FS) http.Handler {
 	mux.Handle("GET /dashboard/business", role(models.RoleBusinessOwner)(http.HandlerFunc(h.OwnerDashboard)))
 	mux.Handle("GET /admin", role(models.RoleAdmin)(http.HandlerFunc(h.AdminDashboard)))
 
+	// Public business directory and uploaded images.
+	mux.HandleFunc("GET /businesses", h.BrowseBusinesses)
+	mux.HandleFunc("GET /businesses/{slug}", h.ShowBusiness)
 	mux.Handle("GET /uploads/{name}", h.Uploads)
 
 	// Business management. The role check keeps other roles out; the
