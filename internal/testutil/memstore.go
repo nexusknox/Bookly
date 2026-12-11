@@ -38,13 +38,16 @@ func (c *Clock) Advance(d time.Duration) {
 	c.t = c.t.Add(d)
 }
 
-// MemoryStore implements the user, session and business stores in memory.
+// MemoryStore implements the user, session, business, service and image
+// stores in memory.
 type MemoryStore struct {
 	mu         sync.Mutex
 	nextID     int64
 	users      map[int64]*models.User
 	sessions   map[string]*models.Session
 	businesses []models.Business
+	services   []*models.Service
+	images     []*models.BusinessImage
 }
 
 func NewMemoryStore() *MemoryStore {
