@@ -145,3 +145,13 @@ type BusinessImage struct {
 
 // URL returns the public URL of the image.
 func (i *BusinessImage) URL() string { return UploadURL(i.Filename) }
+
+// BusinessFilter selects businesses for the public directory. Only active
+// businesses are ever returned.
+type BusinessFilter struct {
+	// Query matches anywhere in the business name, case-insensitively.
+	Query    string
+	Category string
+	Limit    int
+	Offset   int
+}
