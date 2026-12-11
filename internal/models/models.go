@@ -3,6 +3,7 @@ package models
 
 import (
 	"errors"
+	"strings"
 	"time"
 )
 
@@ -103,25 +104,55 @@ const (
 
 // Business is a service provider's profile.
 type Business struct {
-	ID          int64
-	OwnerID     int64
-	Name        string
-	Slug        string
-	Category    string
-	Description string
-	Email       string
-	Phone       string
-	Address     string
-	City        string
-	Country     string
-	Timezone    string
-	Status      BusinessStatus
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
+	ID           int64
+	OwnerID      int64
+	Name         string
+	Slug         string
+	Category     string
+	Description  string
+	Email        string
+	Phone        string
+	Website      string
+	Address      string
+	City         string
+	Region       string
+	PostalCode   string
+	Country      string
+	Timezone     string
+	Currency     string
+	LogoFilename string
+	Status       BusinessStatus
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+}
+
+// IsActive reports whether the business is listed publicly.
+func (b *Business) IsActive() bool { return b.Status == BusinessActive }
+
+// IsSuspended reports whether an administrator has suspended the business.
+func (b *Business) IsSuspended() bool { return b.Status == BusinessSuspended }
+
+// CategoryLabel returns the human-readable category name.
+func (b *Business) CategoryLabel() string { return CategoryLabel(b.Category) }
+
+// LogoURL returns the public URL of the logo, or "" when there is none.
+func (b *Business) LogoURL() string { return UploadURL(b.LogoFilename) }
+
+// Location joins the non-empty city, region and country.
+func (b *Business) Location() string {
+	parts := make([]string, 0, 3)
+	for _, p := range []string{b.City, b.Region, b.Country} {
+		if p != "" {
+			parts = append(parts, p)
+		}
+	}
+	return strings.Join(parts, ", ")
 }
 
 // Common errors returned by repositories and services.
 var (
 	ErrNotFound       = errors.New("not found")
 	ErrDuplicateEmail = errors.New("email already registered")
+	ErrDuplicateSlug  = errors.New("slug already taken")
+	ErrDuplicateName  = errors.New("name already used")
 )
