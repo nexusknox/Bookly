@@ -4,6 +4,7 @@ package handlers
 
 import (
 	"context"
+	"io"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -31,6 +32,34 @@ type DashboardService interface {
 	ForAdmin(ctx context.Context) (*service.AdminDashboard, error)
 }
 
+// BusinessService manages an owner's business profiles, logos and galleries.
+type BusinessService interface {
+	Create(ctx context.Context, owner *models.User, in service.BusinessInput) (*models.Business, error)
+	Get(ctx context.Context, ownerID, businessID int64) (*models.Business, error)
+	Manage(ctx context.Context, ownerID, businessID int64) (*service.ManagedBusiness, error)
+	Update(ctx context.Context, ownerID, businessID int64, in service.BusinessInput) (*models.Business, error)
+	SetActive(ctx context.Context, ownerID, businessID int64, active bool) error
+	SetLogo(ctx context.Context, ownerID, businessID int64, r io.Reader) error
+	RemoveLogo(ctx context.Context, ownerID, businessID int64) error
+	AddImage(ctx context.Context, ownerID, businessID int64, r io.Reader, caption string) (*models.BusinessImage, error)
+	DeleteImage(ctx context.Context, ownerID, businessID, imageID int64) error
+}
+
+// CatalogService manages the services a business offers.
+type CatalogService interface {
+	Create(ctx context.Context, ownerID, businessID int64, in service.ServiceInput) (*models.Service, error)
+	Get(ctx context.Context, ownerID, businessID, serviceID int64) (*models.Business, *models.Service, error)
+	Update(ctx context.Context, ownerID, businessID, serviceID int64, in service.ServiceInput) (*models.Service, error)
+	SetActive(ctx context.Context, ownerID, businessID, serviceID int64, active bool) error
+	Delete(ctx context.Context, ownerID, businessID, serviceID int64) error
+}
+
+// DirectoryService powers the public business directory.
+type DirectoryService interface {
+	Search(ctx context.Context, q service.DirectoryQuery) (*service.DirectoryPage, error)
+	Profile(ctx context.Context, slug string) (*service.BusinessProfile, error)
+}
+
 // Pinger reports database health.
 type Pinger interface {
 	PingContext(ctx context.Context) error
@@ -40,11 +69,18 @@ type Pinger interface {
 type Deps struct {
 	Auth       AuthService
 	Dashboards DashboardService
-	Renderer   *render.Renderer
-	Cookie     middleware.SessionCookie
-	Logger     *slog.Logger
-	DB         Pinger
-	Production bool
+	Businesses BusinessService
+	Catalog    CatalogService
+	Directory  DirectoryService
+	// Uploads serves uploaded images; it is mounted at GET /uploads/{name}.
+	Uploads http.Handler
+	// MaxUploadBytes limits the size of one uploaded image.
+	MaxUploadBytes int64
+	Renderer       *render.Renderer
+	Cookie         middleware.SessionCookie
+	Logger         *slog.Logger
+	DB             Pinger
+	Production     bool
 }
 
 // Handlers implements the application's HTTP endpoints.

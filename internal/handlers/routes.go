@@ -33,6 +33,29 @@ func (h *Handlers) Routes(static fs.FS) http.Handler {
 	mux.Handle("GET /dashboard/business", role(models.RoleBusinessOwner)(http.HandlerFunc(h.OwnerDashboard)))
 	mux.Handle("GET /admin", role(models.RoleAdmin)(http.HandlerFunc(h.AdminDashboard)))
 
+	mux.Handle("GET /uploads/{name}", h.Uploads)
+
+	// Business management. The role check keeps other roles out; the
+	// services check that each business belongs to the signed-in owner.
+	owner := func(f http.HandlerFunc) http.Handler { return role(models.RoleBusinessOwner)(f) }
+	const biz = "/dashboard/businesses"
+	mux.Handle("GET "+biz+"/new", owner(h.NewBusinessForm))
+	mux.Handle("POST "+biz, owner(h.CreateBusiness))
+	mux.Handle("GET "+biz+"/{id}", owner(h.ManageBusiness))
+	mux.Handle("GET "+biz+"/{id}/edit", owner(h.EditBusinessForm))
+	mux.Handle("POST "+biz+"/{id}/edit", owner(h.UpdateBusiness))
+	mux.Handle("POST "+biz+"/{id}/status", owner(h.SetBusinessStatus))
+	mux.Handle("POST "+biz+"/{id}/logo", owner(h.UploadLogo))
+	mux.Handle("POST "+biz+"/{id}/logo/delete", owner(h.RemoveLogo))
+	mux.Handle("POST "+biz+"/{id}/images", owner(h.UploadImage))
+	mux.Handle("POST "+biz+"/{id}/images/{imageID}/delete", owner(h.DeleteImage))
+	mux.Handle("GET "+biz+"/{id}/services/new", owner(h.NewServiceForm))
+	mux.Handle("POST "+biz+"/{id}/services", owner(h.CreateService))
+	mux.Handle("GET "+biz+"/{id}/services/{serviceID}/edit", owner(h.EditServiceForm))
+	mux.Handle("POST "+biz+"/{id}/services/{serviceID}/edit", owner(h.UpdateService))
+	mux.Handle("POST "+biz+"/{id}/services/{serviceID}/status", owner(h.SetServiceStatus))
+	mux.Handle("POST "+biz+"/{id}/services/{serviceID}/delete", owner(h.DeleteService))
+
 	mux.HandleFunc("/", h.NotFound)
 
 	return middleware.Chain(mux,
