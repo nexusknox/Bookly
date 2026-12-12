@@ -58,11 +58,14 @@ func newApp(t *testing.T) *app {
 	}
 	biz, services, images := store.Businesses(), store.Services(), store.Images()
 	h := handlers.New(handlers.Deps{
-		Auth:           authSvc,
-		Dashboards:     service.NewDashboardService(store, biz),
-		Businesses:     service.NewBusinessService(biz, services, images, files, logger),
-		Catalog:        service.NewCatalogService(biz, services),
-		Directory:      service.NewDirectoryService(biz, services, images),
+		Auth:       authSvc,
+		Dashboards: service.NewDashboardService(store, biz),
+		Businesses: service.NewBusinessService(biz, services, images, files, logger),
+		Catalog:    service.NewCatalogService(biz, services),
+		Directory:  service.NewDirectoryService(biz, services, images),
+		Schedules:  service.NewScheduleService(biz, store.Schedules(), logger, clock.Now),
+		Availability: service.NewAvailabilityService(biz, services, store.Schedules(), store.Appointments(),
+			logger, clock.Now),
 		Uploads:        files.Handler(),
 		MaxUploadBytes: files.MaxBytes(),
 		Renderer:       renderer,
