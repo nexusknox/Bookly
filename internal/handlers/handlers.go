@@ -60,6 +60,25 @@ type DirectoryService interface {
 	Profile(ctx context.Context, slug string) (*service.BusinessProfile, error)
 }
 
+// ScheduleService manages the working hours, breaks, closures, special
+// hours and booking rules of an owner's business.
+type ScheduleService interface {
+	Settings(ctx context.Context, ownerID, businessID int64) (*service.ScheduleSettings, error)
+	SaveWeeklyHours(ctx context.Context, ownerID, businessID int64, in service.WeeklyHoursInput) error
+	AddBreak(ctx context.Context, ownerID, businessID int64, in service.BreakInput) (*models.BreakPeriod, error)
+	DeleteBreak(ctx context.Context, ownerID, businessID, breakID int64) error
+	AddClosure(ctx context.Context, ownerID, businessID int64, in service.ClosureInput) (*models.Closure, error)
+	DeleteClosure(ctx context.Context, ownerID, businessID, closureID int64) error
+	AddSpecialHours(ctx context.Context, ownerID, businessID int64, in service.SpecialHoursInput) (*models.SpecialHours, error)
+	DeleteSpecialHours(ctx context.Context, ownerID, businessID, id int64) error
+	SaveBookingRules(ctx context.Context, ownerID, businessID int64, in service.BookingRulesInput) error
+}
+
+// AvailabilityService computes the appointment slots customers can book.
+type AvailabilityService interface {
+	ForCustomers(ctx context.Context, slug string, serviceID int64, date string) (*service.PublicAvailability, error)
+}
+
 // Pinger reports database health.
 type Pinger interface {
 	PingContext(ctx context.Context) error
@@ -72,6 +91,9 @@ type Deps struct {
 	Businesses BusinessService
 	Catalog    CatalogService
 	Directory  DirectoryService
+	Schedules  ScheduleService
+	// Availability computes free slots for the public availability page.
+	Availability AvailabilityService
 	// Uploads serves uploaded images; it is mounted at GET /uploads/{name}.
 	Uploads http.Handler
 	// MaxUploadBytes limits the size of one uploaded image.

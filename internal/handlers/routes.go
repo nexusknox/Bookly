@@ -36,6 +36,7 @@ func (h *Handlers) Routes(static fs.FS) http.Handler {
 	// Public business directory and uploaded images.
 	mux.HandleFunc("GET /businesses", h.BrowseBusinesses)
 	mux.HandleFunc("GET /businesses/{slug}", h.ShowBusiness)
+	mux.HandleFunc("GET /businesses/{slug}/availability", h.ShowAvailability)
 	mux.Handle("GET /uploads/{name}", h.Uploads)
 
 	// Business management. The role check keeps other roles out; the
@@ -58,6 +59,18 @@ func (h *Handlers) Routes(static fs.FS) http.Handler {
 	mux.Handle("POST "+biz+"/{id}/services/{serviceID}/edit", owner(h.UpdateService))
 	mux.Handle("POST "+biz+"/{id}/services/{serviceID}/status", owner(h.SetServiceStatus))
 	mux.Handle("POST "+biz+"/{id}/services/{serviceID}/delete", owner(h.DeleteService))
+
+	// Schedule and booking rules of an owned business.
+	const sched = biz + "/{id}/schedule"
+	mux.Handle("GET "+sched, owner(h.ShowSchedule))
+	mux.Handle("POST "+sched+"/hours", owner(h.SaveWorkingHours))
+	mux.Handle("POST "+sched+"/rules", owner(h.SaveBookingRules))
+	mux.Handle("POST "+sched+"/breaks", owner(h.AddBreak))
+	mux.Handle("POST "+sched+"/breaks/{itemID}/delete", owner(h.DeleteBreak))
+	mux.Handle("POST "+sched+"/closures", owner(h.AddClosure))
+	mux.Handle("POST "+sched+"/closures/{itemID}/delete", owner(h.DeleteClosure))
+	mux.Handle("POST "+sched+"/special-hours", owner(h.AddSpecialHours))
+	mux.Handle("POST "+sched+"/special-hours/{itemID}/delete", owner(h.DeleteSpecialHours))
 
 	mux.HandleFunc("/", h.NotFound)
 
