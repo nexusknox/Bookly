@@ -183,7 +183,13 @@ func (h *Handlers) DeleteService(w http.ResponseWriter, r *http.Request) {
 		h.NotFound(w, r)
 		return
 	}
-	if err := h.Catalog.Delete(r.Context(), middleware.UserFrom(r.Context()).ID, id, sid); err != nil {
+	err := h.Catalog.Delete(r.Context(), middleware.UserFrom(r.Context()).ID, id, sid)
+	if errors.Is(err, models.ErrServiceInUse) {
+		h.renderManage(w, r, http.StatusConflict, id,
+			"This service has appointments, so it can't be deleted. Deactivate it to hide it from customers instead.", "danger")
+		return
+	}
+	if err != nil {
 		h.serviceError(w, r, err)
 		return
 	}
