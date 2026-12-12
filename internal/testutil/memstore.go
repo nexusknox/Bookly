@@ -38,22 +38,28 @@ func (c *Clock) Advance(d time.Duration) {
 	c.t = c.t.Add(d)
 }
 
-// MemoryStore implements the user, session, business, service and image
-// stores in memory.
+// MemoryStore implements the user, session, business, service, image,
+// schedule and appointment stores in memory.
 type MemoryStore struct {
-	mu         sync.Mutex
-	nextID     int64
-	users      map[int64]*models.User
-	sessions   map[string]*models.Session
-	businesses []models.Business
-	services   []*models.Service
-	images     []*models.BusinessImage
+	mu           sync.Mutex
+	nextID       int64
+	users        map[int64]*models.User
+	sessions     map[string]*models.Session
+	businesses   []models.Business
+	services     []*models.Service
+	images       []*models.BusinessImage
+	hours        map[int64][]models.WorkingHours
+	breaks       []models.BreakPeriod
+	closures     []models.Closure
+	special      []models.SpecialHours
+	appointments []models.Appointment
 }
 
 func NewMemoryStore() *MemoryStore {
 	return &MemoryStore{
 		users:    map[int64]*models.User{},
 		sessions: map[string]*models.Session{},
+		hours:    map[int64][]models.WorkingHours{},
 	}
 }
 
@@ -213,6 +219,9 @@ func (b *MemoryBusinesses) Add(biz models.Business) models.Business {
 	b.m.mu.Lock()
 	defer b.m.mu.Unlock()
 	biz.ID = b.m.id()
+	if biz.BookingRules == (models.BookingRules{}) {
+		biz.BookingRules = models.DefaultBookingRules
+	}
 	b.m.businesses = append(b.m.businesses, biz)
 	return biz
 }

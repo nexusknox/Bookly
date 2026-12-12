@@ -22,6 +22,7 @@ func (b *MemoryBusinesses) Create(_ context.Context, biz *models.Business) error
 	if biz.Status == "" {
 		biz.Status = models.BusinessActive
 	}
+	biz.BookingRules = models.DefaultBookingRules
 	biz.ID = b.m.id()
 	biz.CreatedAt = time.Now()
 	biz.UpdatedAt = biz.CreatedAt
@@ -77,9 +78,9 @@ func (b *MemoryBusinesses) Update(_ context.Context, in *models.Business) error 
 	if biz == nil {
 		return models.ErrNotFound
 	}
-	slug, status, logo, created := biz.Slug, biz.Status, biz.LogoFilename, biz.CreatedAt
+	slug, status, logo, rules, created := biz.Slug, biz.Status, biz.LogoFilename, biz.BookingRules, biz.CreatedAt
 	*biz = *in
-	biz.Slug, biz.Status, biz.LogoFilename, biz.CreatedAt = slug, status, logo, created
+	biz.Slug, biz.Status, biz.LogoFilename, biz.BookingRules, biz.CreatedAt = slug, status, logo, rules, created
 	biz.UpdatedAt = time.Now()
 	return nil
 }
@@ -219,6 +220,11 @@ func (s *MemoryServices) Delete(_ context.Context, businessID, id int64) error {
 	defer s.m.mu.Unlock()
 	for i, svc := range s.m.services {
 		if svc.ID == id && svc.BusinessID == businessID {
+			for _, a := range s.m.appointments {
+				if a.ServiceID == id {
+					return models.ErrServiceInUse
+				}
+			}
 			s.m.services = append(s.m.services[:i], s.m.services[i+1:]...)
 			return nil
 		}
