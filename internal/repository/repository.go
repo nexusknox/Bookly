@@ -5,6 +5,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 
 	"github.com/jackc/pgx/v5/pgconn"
 )
@@ -17,14 +18,52 @@ type DBTX interface {
 	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
 }
 
-const pgUniqueViolation = "23505"
+// PostgreSQL error codes.
+const (
+	pgUniqueViolation     = "23505"
+	pgForeignKeyViolation = "23503"
+	pgExclusionViolation  = "23P01"
+)
+
+// txStarter is implemented by *sql.DB and *sql.Conn.
+type txStarter interface {
+	BeginTx(ctx context.Context, opts *sql.TxOptions) (*sql.Tx, error)
+}
+
+// inTx runs fn inside a transaction that is committed when fn succeeds and
+// rolled back otherwise. When db is already a transaction, fn simply runs
+// on it and the caller's transaction decides the outcome.
+func inTx(ctx context.Context, db DBTX, fn func(tx DBTX) error) error {
+	starter, ok := db.(txStarter)
+	if !ok {
+		return fn(db)
+	}
+	tx, err := starter.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin transaction: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }() // no-op after a successful commit
+	if err := fn(tx); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit: %w", err)
+	}
+	return nil
+}
+
+// pgCode returns the SQLSTATE and constraint name of a PostgreSQL error.
+func pgCode(err error) (code, constraint string) {
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) {
+		return pgErr.Code, pgErr.ConstraintName
+	}
+	return "", ""
+}
 
 // isUniqueViolation reports whether err is a unique-constraint violation on
 // the named constraint (or any constraint when name is empty).
 func isUniqueViolation(err error, constraint string) bool {
-	var pgErr *pgconn.PgError
-	if !errors.As(err, &pgErr) || pgErr.Code != pgUniqueViolation {
-		return false
-	}
-	return constraint == "" || pgErr.ConstraintName == constraint
+	code, name := pgCode(err)
+	return code == pgUniqueViolation && (constraint == "" || name == constraint)
 }

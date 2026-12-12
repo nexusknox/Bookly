@@ -95,9 +95,14 @@ func (r *ServiceRepository) SetActive(ctx context.Context, businessID, id int64,
 		`UPDATE services SET is_active = $3 WHERE id = $1 AND business_id = $2`, id, businessID, active)
 }
 
-// Delete removes a service.
+// Delete removes a service. It returns models.ErrServiceInUse when
+// appointments reference the service; such services can be deactivated.
 func (r *ServiceRepository) Delete(ctx context.Context, businessID, id int64) error {
-	return r.exec(ctx, "delete service", `DELETE FROM services WHERE id = $1 AND business_id = $2`, id, businessID)
+	err := r.exec(ctx, "delete service", `DELETE FROM services WHERE id = $1 AND business_id = $2`, id, businessID)
+	if code, _ := pgCode(err); code == pgForeignKeyViolation {
+		return models.ErrServiceInUse
+	}
+	return err
 }
 
 func (r *ServiceRepository) exec(ctx context.Context, op, query string, args ...any) error {

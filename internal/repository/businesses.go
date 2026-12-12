@@ -21,13 +21,14 @@ func NewBusinessRepository(db DBTX) *BusinessRepository {
 
 const businessColumns = `id, owner_id, name, slug, category, description, email, phone, website,
 	address, city, region, postal_code, country, timezone, currency, logo_filename, status,
-	created_at, updated_at`
+	min_notice_minutes, max_advance_days, slot_interval_minutes, created_at, updated_at`
 
 func scanBusiness(row interface{ Scan(...any) error }) (*models.Business, error) {
 	var b models.Business
 	err := row.Scan(&b.ID, &b.OwnerID, &b.Name, &b.Slug, &b.Category, &b.Description, &b.Email,
 		&b.Phone, &b.Website, &b.Address, &b.City, &b.Region, &b.PostalCode, &b.Country,
-		&b.Timezone, &b.Currency, &b.LogoFilename, &b.Status, &b.CreatedAt, &b.UpdatedAt)
+		&b.Timezone, &b.Currency, &b.LogoFilename, &b.Status,
+		&b.MinNoticeMinutes, &b.MaxAdvanceDays, &b.SlotIntervalMinutes, &b.CreatedAt, &b.UpdatedAt)
 	if err != nil {
 		return nil, err
 	}
@@ -63,8 +64,8 @@ func (r *BusinessRepository) one(ctx context.Context, query string, args ...any)
 	return b, nil
 }
 
-// Create inserts b and fills in its ID, status and timestamps. It returns
-// models.ErrDuplicateSlug when the slug is taken.
+// Create inserts b and fills in its ID, status, default booking rules and
+// timestamps. It returns models.ErrDuplicateSlug when the slug is taken.
 func (r *BusinessRepository) Create(ctx context.Context, b *models.Business) error {
 	if b.Status == "" {
 		b.Status = models.BusinessActive
@@ -73,10 +74,10 @@ func (r *BusinessRepository) Create(ctx context.Context, b *models.Business) err
 		INSERT INTO businesses (owner_id, name, slug, category, description, email, phone, website,
 			address, city, region, postal_code, country, timezone, currency, status)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
-		RETURNING id, created_at, updated_at`,
+		RETURNING id, min_notice_minutes, max_advance_days, slot_interval_minutes, created_at, updated_at`,
 		b.OwnerID, b.Name, b.Slug, b.Category, b.Description, b.Email, b.Phone, b.Website,
 		b.Address, b.City, b.Region, b.PostalCode, b.Country, b.Timezone, b.Currency, b.Status,
-	).Scan(&b.ID, &b.CreatedAt, &b.UpdatedAt)
+	).Scan(&b.ID, &b.MinNoticeMinutes, &b.MaxAdvanceDays, &b.SlotIntervalMinutes, &b.CreatedAt, &b.UpdatedAt)
 	if isUniqueViolation(err, "businesses_slug_key") {
 		return models.ErrDuplicateSlug
 	}
@@ -131,6 +132,14 @@ func (r *BusinessRepository) SetStatus(ctx context.Context, id, ownerID int64, s
 func (r *BusinessRepository) SetLogo(ctx context.Context, id, ownerID int64, filename string) error {
 	return r.execOwned(ctx, "set business logo",
 		`UPDATE businesses SET logo_filename = $3 WHERE id = $1 AND owner_id = $2`, id, ownerID, filename)
+}
+
+// SetBookingRules saves the booking restrictions of a business owned by ownerID.
+func (r *BusinessRepository) SetBookingRules(ctx context.Context, id, ownerID int64, rules models.BookingRules) error {
+	return r.execOwned(ctx, "set booking rules", `
+		UPDATE businesses SET min_notice_minutes = $3, max_advance_days = $4, slot_interval_minutes = $5
+		WHERE id = $1 AND owner_id = $2`,
+		id, ownerID, rules.MinNoticeMinutes, rules.MaxAdvanceDays, rules.SlotIntervalMinutes)
 }
 
 func (r *BusinessRepository) execOwned(ctx context.Context, op, query string, args ...any) error {
