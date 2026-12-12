@@ -19,6 +19,7 @@ import (
 	"strings"
 	"syscall"
 	"time"
+	_ "time/tzdata" // embed IANA time zones so scheduling never depends on the host's tzdata
 
 	"github.com/nexusknox/bookly/internal/auth"
 	"github.com/nexusknox/bookly/internal/config"
@@ -118,6 +119,9 @@ func serve(ctx context.Context, cfg *config.Config, db *sql.DB, logger *slog.Log
 	businesses := repository.NewBusinessRepository(db)
 	services := repository.NewServiceRepository(db)
 	businessImages := repository.NewBusinessImageRepository(db)
+	schedules := repository.NewScheduleRepository(db)
+	appointments := repository.NewAppointmentRepository(db)
+	availability := service.NewAvailabilityService(businesses, services, schedules, appointments, logger, time.Now)
 
 	h := handlers.New(handlers.Deps{
 		Auth:           authSvc,
@@ -125,6 +129,8 @@ func serve(ctx context.Context, cfg *config.Config, db *sql.DB, logger *slog.Log
 		Businesses:     service.NewBusinessService(businesses, services, businessImages, images, logger),
 		Catalog:        service.NewCatalogService(businesses, services),
 		Directory:      service.NewDirectoryService(businesses, services, businessImages),
+		Schedules:      service.NewScheduleService(businesses, schedules, logger, time.Now),
+		Availability:   availability,
 		Uploads:        images.Handler(),
 		MaxUploadBytes: images.MaxBytes(),
 		Renderer:       renderer,
