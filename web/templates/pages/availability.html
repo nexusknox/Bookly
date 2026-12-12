@@ -1,0 +1,84 @@
+{{define "content"}}
+{{$p := .Data}}{{$b := $p.Business}}{{$svc := $p.Service}}
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb small">
+        <li class="breadcrumb-item"><a href="/businesses">Businesses</a></li>
+        <li class="breadcrumb-item"><a href="/businesses/{{$b.Slug}}">{{$b.Name}}</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Available times</li>
+    </ol>
+</nav>
+
+<div class="d-flex align-items-center gap-3 mb-4">
+    {{template "businessLogo" $b}}
+    <div>
+        <h1 class="h3 mb-1">Available times</h1>
+        <p class="text-muted mb-0">{{$b.Name}} · times shown in {{$b.Timezone}}</p>
+    </div>
+</div>
+
+{{if not $svc}}
+<div class="card border-0 shadow-sm">
+    <div class="card-body text-center text-muted py-5">
+        <p class="mb-0">This business hasn't published any services yet.</p>
+    </div>
+</div>
+{{else}}
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-body">
+        <form method="get" action="/businesses/{{$b.Slug}}/availability" class="row g-2 align-items-end">
+            <div class="col-md-6">
+                <label class="form-label small" for="service">Service</label>
+                <select class="form-select" id="service" name="service">
+                    {{range $p.Services}}
+                    <option value="{{.ID}}" {{if eq .ID $svc.ID}}selected{{end}}>{{.Name}} · {{.DurationLabel}} · {{money .PriceCents $b.Currency}}</option>
+                    {{end}}
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small" for="date">Date</label>
+                <input class="form-control" type="date" id="date" name="date" value="{{$p.Date}}" min="{{$p.Today}}" max="{{$p.LastDate}}">
+            </div>
+            <div class="col-md-2">
+                <button class="btn btn-primary w-100" type="submit">Show times</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm">
+    <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center gap-2 mb-3">
+            {{if $p.PrevDate}}
+            <a class="btn btn-outline-secondary btn-sm" href="/businesses/{{$b.Slug}}/availability?service={{$svc.ID}}&amp;date={{$p.PrevDate}}" aria-label="Previous day">&larr; {{$p.PrevDate.Label}}</a>
+            {{else}}<span></span>{{end}}
+            <h2 class="h5 mb-0 text-center">{{$p.Date.LongLabel}}</h2>
+            {{if $p.NextDate}}
+            <a class="btn btn-outline-secondary btn-sm" href="/businesses/{{$b.Slug}}/availability?service={{$svc.ID}}&amp;date={{$p.NextDate}}" aria-label="Next day">{{$p.NextDate.Label}} &rarr;</a>
+            {{else}}<span></span>{{end}}
+        </div>
+
+        {{$status := printf "%s" $p.Day.Status}}
+        {{if eq $status "open"}}
+            <p class="small text-muted">{{$svc.Name}} takes {{$svc.DurationLabel}}. {{len $p.Day.Slots}} start time{{if gt (len $p.Day.Slots) 1}}s{{end}} available:</p>
+            <ul class="list-unstyled d-flex flex-wrap gap-2 mb-3" aria-label="Available start times">
+                {{range $p.Day.Slots}}
+                <li><span class="badge rounded-pill text-bg-light border fs-6 fw-normal px-3 py-2">{{slotTime .Start}}</span></li>
+                {{end}}
+            </ul>
+            <p class="small text-muted mb-0">Online booking is coming soon. In the meantime, contact {{$b.Name}} to reserve one of these times.</p>
+        {{else}}
+            <div class="text-center text-muted py-4">
+                {{if eq $status "closed"}}<p class="mb-1">{{$b.Name}} is closed on this day.</p>
+                {{else if eq $status "fully_booked"}}<p class="mb-1">This day is fully booked.</p>
+                {{else if eq $status "no_times"}}<p class="mb-1">No more times are available on this day.</p>
+                {{else if eq $status "too_far"}}<p class="mb-1">Bookings open up to {{$b.MaxAdvanceDays}} days ahead. The last bookable day is {{$p.LastDate.Label}}.</p>
+                {{else}}<p class="mb-1">This date has passed.</p>{{end}}
+                {{with $p.NextOpen}}
+                <a class="btn btn-outline-primary btn-sm mt-2" href="/businesses/{{$b.Slug}}/availability?service={{$svc.ID}}&amp;date={{.}}">Next available: {{.Label}}</a>
+                {{end}}
+            </div>
+        {{end}}
+    </div>
+</div>
+{{end}}
+{{end}}

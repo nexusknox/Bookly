@@ -41,11 +41,12 @@
                         <div class="text-end text-nowrap">
                             <div class="fw-semibold">{{money .PriceCents $b.Currency}}</div>
                             <div class="small text-muted">{{.DurationLabel}}</div>
+                            <a class="small" href="/businesses/{{$b.Slug}}/availability?service={{.ID}}">See times</a>
                         </div>
                     </li>
                     {{end}}
                 </ul>
-                <p class="small text-muted mt-3 mb-0">Online booking is coming soon.</p>
+                <p class="small text-muted mt-3 mb-0">Online booking is coming soon. You can already <a href="/businesses/{{$b.Slug}}/availability">check available times</a>.</p>
                 {{else}}
                 <p class="text-muted mb-0">This business hasn't published any services yet.</p>
                 {{end}}

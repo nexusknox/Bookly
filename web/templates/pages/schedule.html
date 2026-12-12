@@ -1,0 +1,220 @@
+{{define "content"}}
+{{$s := .Data}}{{$b := $s.Business}}{{$base := printf "/dashboard/businesses/%d/schedule" $b.ID}}
+<nav aria-label="breadcrumb">
+    <ol class="breadcrumb small">
+        <li class="breadcrumb-item"><a href="/dashboard/business">Dashboard</a></li>
+        <li class="breadcrumb-item"><a href="/dashboard/businesses/{{$b.ID}}">{{$b.Name}}</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Schedule</li>
+    </ol>
+</nav>
+
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+    <div>
+        <h1 class="h3 mb-1">Schedule &amp; availability</h1>
+        <p class="text-muted mb-0">{{$b.Name}} · all times are in {{$b.Timezone}}, where today is {{$s.Today.Label}}.</p>
+    </div>
+    {{if $b.IsActive}}
+    <a class="btn btn-outline-primary btn-sm" href="/businesses/{{$b.Slug}}/availability">See what customers see</a>
+    {{end}}
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-body">
+                <h2 class="h5">Weekly working hours</h2>
+                <p class="small text-muted">Customers can only book inside these hours. Use 00:00 as the closing time to stay open until midnight.</p>
+                <form method="post" action="{{$base}}/hours" novalidate>
+                    <div class="table-responsive">
+                        <table class="table align-middle mb-3">
+                            <thead>
+                            <tr><th>Day</th><th>Open</th><th>Opens</th><th>Closes</th></tr>
+                            </thead>
+                            <tbody>
+                            {{range $s.Days}}
+                            {{$key := printf "day_%d" .Weekday}}{{$err := index $.Errors $key}}
+                            <tr>
+                                <th scope="row" class="fw-semibold">{{.Name}}</th>
+                                <td>
+                                    <div class="form-check form-switch mb-0">
+                                        <input class="form-check-input" type="checkbox" role="switch" id="{{$key}}_open"
+                                               name="{{$key}}_open" value="true" {{if index $.Form (printf "%s_open" $key)}}checked{{end}}
+                                               aria-label="Open on {{.Name}}">
+                                    </div>
+                                </td>
+                                <td>
+                                    <input class="form-control form-control-sm{{if $err}} is-invalid{{end}}" type="time" name="{{$key}}_start"
+                                           value="{{index $.Form (printf "%s_start" $key)}}" aria-label="{{.Name}} opening time">
+                                </td>
+                                <td>
+                                    <input class="form-control form-control-sm{{if $err}} is-invalid{{end}}" type="time" name="{{$key}}_end"
+                                           value="{{index $.Form (printf "%s_end" $key)}}" aria-label="{{.Name}} closing time">
+                                    {{template "fieldError" $err}}
+                                </td>
+                            </tr>
+                            {{end}}
+                            </tbody>
+                        </table>
+                    </div>
+                    <button class="btn btn-primary" type="submit">Save working hours</button>
+                </form>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-body">
+                <h2 class="h5">Breaks</h2>
+                <p class="small text-muted">Recurring breaks, such as lunch, are removed from that day's working hours. Preparation and clean-up time never fall into a break.</p>
+                {{$anyBreaks := false}}
+                <ul class="list-group list-group-flush mb-3">
+                {{range $s.Days}}{{$day := .}}{{range .Breaks}}{{$anyBreaks = true}}
+                    <li class="list-group-item px-0 d-flex justify-content-between align-items-center">
+                        <span><span class="fw-semibold">{{$day.Name}}</span> {{.TimeLabel}}{{with .Label}} <span class="text-muted">· {{.}}</span>{{end}}</span>
+                        <form method="post" action="{{$base}}/breaks/{{.ID}}/delete" data-confirm="Remove this break?">
+                            <button class="btn btn-link btn-sm text-danger p-0" type="submit">Remove</button>
+                        </form>
+                    </li>
+                {{end}}{{end}}
+                </ul>
+                {{if not $anyBreaks}}<p class="text-muted small">No breaks yet.</p>{{end}}
+                <form method="post" action="{{$base}}/breaks" class="row g-2 align-items-start" novalidate>
+                    <div class="col-sm-3">
+                        <label class="form-label small" for="break_weekday">Day</label>
+                        <select class="form-select form-select-sm{{if index .Errors "break_weekday"}} is-invalid{{end}}" id="break_weekday" name="break_weekday">
+                            {{range weekdays}}<option value="{{printf "%d" .}}" {{if eq (index $.Form "break_weekday") (printf "%d" .)}}selected{{end}}>{{.}}</option>{{end}}
+                        </select>
+                        {{template "fieldError" (index .Errors "break_weekday")}}
+                    </div>
+                    <div class="col-6 col-sm-2">
+                        <label class="form-label small" for="break_start">From</label>
+                        <input class="form-control form-control-sm{{if index .Errors "break_start"}} is-invalid{{end}}" type="time" id="break_start" name="break_start" value="{{index .Form "break_start"}}">
+                    </div>
+                    <div class="col-6 col-sm-2">
+                        <label class="form-label small" for="break_end">To</label>
+                        <input class="form-control form-control-sm{{if index .Errors "break_start"}} is-invalid{{end}}" type="time" id="break_end" name="break_end" value="{{index .Form "break_end"}}">
+                    </div>
+                    <div class="col-sm-3">
+                        <label class="form-label small" for="break_label">Label (optional)</label>
+                        <input class="form-control form-control-sm{{if index .Errors "break_label"}} is-invalid{{end}}" type="text" id="break_label" name="break_label" maxlength="60" value="{{index .Form "break_label"}}">
+                        {{template "fieldError" (index .Errors "break_label")}}
+                    </div>
+                    <div class="col-sm-2 align-self-end">
+                        <button class="btn btn-outline-primary btn-sm w-100" type="submit">Add break</button>
+                    </div>
+                    <div class="col-12">{{template "fieldError" (index .Errors "break_start")}}</div>
+                </form>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm">
+            <div class="card-body">
+                <h2 class="h5">Special hours</h2>
+                <p class="small text-muted">Different hours for a specific date, such as a holiday. They replace that day's regular hours and breaks. Add several windows to the same date to include a break.</p>
+                {{with $s.SpecialHours}}
+                <ul class="list-group list-group-flush mb-3">
+                    {{range .}}
+                    <li class="list-group-item px-0 d-flex justify-content-between align-items-center">
+                        <span><span class="fw-semibold">{{.Date.Label}}</span> {{.TimeLabel}}{{with .Note}} <span class="text-muted">· {{.}}</span>{{end}}</span>
+                        <form method="post" action="{{$base}}/special-hours/{{.ID}}/delete" data-confirm="Remove these special hours?">
+                            <button class="btn btn-link btn-sm text-danger p-0" type="submit">Remove</button>
+                        </form>
+                    </li>
+                    {{end}}
+                </ul>
+                {{else}}
+                <p class="text-muted small">No special hours planned.</p>
+                {{end}}
+                <form method="post" action="{{$base}}/special-hours" class="row g-2 align-items-start" novalidate>
+                    <div class="col-sm-3">
+                        <label class="form-label small" for="special_date">Date</label>
+                        <input class="form-control form-control-sm{{if index .Errors "special_date"}} is-invalid{{end}}" type="date" id="special_date" name="special_date"
+                               min="{{$s.Today}}" max="{{$s.MaxDate}}" value="{{index .Form "special_date"}}">
+                        {{template "fieldError" (index .Errors "special_date")}}
+                    </div>
+                    <div class="col-6 col-sm-2">
+                        <label class="form-label small" for="special_start">Opens</label>
+                        <input class="form-control form-control-sm{{if index .Errors "special_start"}} is-invalid{{end}}" type="time" id="special_start" name="special_start" value="{{index .Form "special_start"}}">
+                    </div>
+                    <div class="col-6 col-sm-2">
+                        <label class="form-label small" for="special_end">Closes</label>
+                        <input class="form-control form-control-sm{{if index .Errors "special_start"}} is-invalid{{end}}" type="time" id="special_end" name="special_end" value="{{index .Form "special_end"}}">
+                    </div>
+                    <div class="col-sm-3">
+                        <label class="form-label small" for="special_note">Note (optional)</label>
+                        <input class="form-control form-control-sm{{if index .Errors "special_note"}} is-invalid{{end}}" type="text" id="special_note" name="special_note" maxlength="200" value="{{index .Form "special_note"}}">
+                        {{template "fieldError" (index .Errors "special_note")}}
+                    </div>
+                    <div class="col-sm-2 align-self-end">
+                        <button class="btn btn-outline-primary btn-sm w-100" type="submit">Add</button>
+                    </div>
+                    <div class="col-12">{{template "fieldError" (index .Errors "special_start")}}</div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-body">
+                <h2 class="h5">Booking rules</h2>
+                <form method="post" action="{{$base}}/rules" novalidate>
+                    {{template "textInput" (field $ "min_notice_minutes" "Minimum notice (minutes)" "number" 0 true "How long before an appointment customers must book. 0 allows last-minute bookings.")}}
+                    {{template "textInput" (field $ "max_advance_days" "Booking window (days)" "number" 0 true "How many days ahead customers can book.")}}
+                    {{template "textInput" (field $ "slot_interval_minutes" "Slot interval (minutes)" "number" 0 true "Spacing of the start times offered, e.g. 15 gives 09:00, 09:15, 09:30.")}}
+                    <button class="btn btn-primary" type="submit">Save rules</button>
+                </form>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm">
+            <div class="card-body">
+                <h2 class="h5">Closed dates</h2>
+                <p class="small text-muted">Holidays and time off. No bookings are offered on these dates.</p>
+                {{with $s.Closures}}
+                <ul class="list-group list-group-flush mb-3">
+                    {{range .}}
+                    <li class="list-group-item px-0 d-flex justify-content-between align-items-start gap-2">
+                        <span>
+                            <span class="fw-semibold">{{.StartDate.Label}}{{if gt .Days 1}} – {{.EndDate.Label}}{{end}}</span>
+                            {{with .Reason}}<br><span class="small text-muted">{{.}}</span>{{end}}
+                        </span>
+                        <form method="post" action="{{$base}}/closures/{{.ID}}/delete" data-confirm="Reopen these dates for booking?">
+                            <button class="btn btn-link btn-sm text-danger p-0" type="submit">Remove</button>
+                        </form>
+                    </li>
+                    {{end}}
+                </ul>
+                {{else}}
+                <p class="text-muted small">No closed dates planned.</p>
+                {{end}}
+                <form method="post" action="{{$base}}/closures" novalidate>
+                    <div class="row g-2">
+                        <div class="col-6">
+                            <label class="form-label small" for="closure_start">From</label>
+                            <input class="form-control form-control-sm{{if index .Errors "closure_start"}} is-invalid{{end}}" type="date" id="closure_start" name="closure_start"
+                                   min="{{$s.Today}}" max="{{$s.MaxDate}}" value="{{index .Form "closure_start"}}">
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small" for="closure_end">To (optional)</label>
+                            <input class="form-control form-control-sm{{if index .Errors "closure_end"}} is-invalid{{end}}" type="date" id="closure_end" name="closure_end"
+                                   min="{{$s.Today}}" value="{{index .Form "closure_end"}}">
+                        </div>
+                        <div class="col-12">
+                            {{template "fieldError" (index .Errors "closure_start")}}
+                            {{template "fieldError" (index .Errors "closure_end")}}
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label small" for="closure_reason">Reason (optional)</label>
+                            <input class="form-control form-control-sm{{if index .Errors "closure_reason"}} is-invalid{{end}}" type="text" id="closure_reason" name="closure_reason" maxlength="200" value="{{index .Form "closure_reason"}}">
+                            {{template "fieldError" (index .Errors "closure_reason")}}
+                        </div>
+                        <div class="col-12">
+                            <button class="btn btn-outline-primary btn-sm" type="submit">Add closed dates</button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{{end}}

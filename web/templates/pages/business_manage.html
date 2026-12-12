@@ -20,6 +20,7 @@
             <a class="btn btn-outline-primary btn-sm" href="/businesses/{{$b.Slug}}">View public page</a>
         {{end}}
         <a class="btn btn-outline-secondary btn-sm" href="/dashboard/businesses/{{$b.ID}}/edit">Edit details</a>
+        <a class="btn btn-outline-secondary btn-sm" href="/dashboard/businesses/{{$b.ID}}/schedule">Schedule &amp; hours</a>
         {{if not $b.IsSuspended}}
             <form method="post" action="/dashboard/businesses/{{$b.ID}}/status" class="d-inline"
                   {{if $b.IsActive}}data-confirm="Hide this business from the public directory?"{{end}}>
