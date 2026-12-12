@@ -13,7 +13,7 @@ It is a server-rendered Go web application backed by PostgreSQL.
 |-------|-------|--------|
 | 1 | Project foundation and authentication | **Complete** |
 | 2 | Business and service management | **Complete** |
-| 3 | Scheduling and availability engine | Not started |
+| 3 | Scheduling and availability engine | **Complete** |
 | 4 | Appointment booking | Not started |
 | 5 | Notifications | Not started |
 | 6 | Reviews and ratings | Not started |
@@ -45,7 +45,9 @@ internal/
   repository/          all SQL (parameterized queries only)
   auth/                password hashing and session tokens
   validation/          input validation helpers
-  service/             business logic (auth, dashboards, businesses, services, directory)
+  availability/        pure slot calculation engine (no HTTP or SQL)
+  service/             business logic (auth, dashboards, businesses, services, directory,
+                       schedules, availability and reservations)
   middleware/          logging, recovery, security headers, authn/authz
   handlers/            thin HTTP handlers and routes
   render/              html/template rendering
@@ -114,7 +116,8 @@ The request path is **handler → service → repository → PostgreSQL**.
 - **Services:** prices are stored in minor units (`price_cents`) in the business's currency.
   Durations, preparation time (`buffer_before_minutes`) and clean-up time
   (`buffer_after_minutes`) are whole minutes. Names are unique per business, case-insensitively.
-  Services can be deactivated (hidden from customers) or deleted.
+  Services can be deactivated (hidden from customers) or deleted. A service that has
+  appointments cannot be deleted; the owner is asked to deactivate it instead.
 - **Uploads:** logos and gallery images (up to 12 per business) go to `BUSINESS_IMAGE_DIR`.
   Each upload is limited to `MAX_UPLOAD_SIZE` bytes. The type is detected from the file
   contents, never from the client's name or header, and only JPEG, PNG and WebP up to
@@ -123,6 +126,67 @@ The request path is **handler → service → repository → PostgreSQL**.
   Only names in that format are served.
 - **Directory:** case-insensitive name search (LIKE wildcards in the query are escaped),
   category filter and pages of 12, ordered by name.
+
+### Scheduling and availability (Phase 3)
+
+Owners configure each business at `/dashboard/businesses/{id}/schedule`:
+
+- **Weekly working hours:** one opening window per weekday. Days without one are closed.
+  Closing at `00:00` means open until midnight.
+- **Breaks:** recurring periods on a weekday, such as lunch. They must fall inside that day's
+  hours, and they are removed from the bookable time.
+- **Closed dates:** inclusive date ranges such as holidays or vacations. Ranges may overlap.
+- **Special hours:** one or more opening windows for a specific date. They replace that
+  weekday's regular hours and breaks, and can open a day that is normally closed.
+- **Booking rules:** minimum notice (minutes), booking window (days ahead) and slot interval
+  (the spacing of offered start times). Defaults: 60 minutes, 60 days and 15 minutes.
+
+Precedence for a date: a closure, then special hours, then the weekly hours minus breaks.
+
+**Time zones.** Hours are wall-clock times in the business's IANA time zone
+(`businesses.timezone`). They are stored as minutes after local midnight, while appointments are
+stored as `TIMESTAMPTZ` instants. "Today", the booking window and closures are evaluated in the
+business's time zone, not the server's. For each date the engine converts wall-clock times to
+instants:
+
+- On a spring-forward day the skipped hour is never offered, and a window that spans it is
+  really one hour shorter.
+- On a fall-back day the repeated hour is offered once, at its first occurrence, and windows
+  keep their real length.
+
+The binary embeds the IANA database (`time/tzdata`), so results do not depend on the host.
+
+**The engine** (`internal/availability`) is a pure function of the schedule, the rules, the
+service, the current time and the busy intervals. A start time is offered when all of these
+hold:
+
+1. It lies on the slot grid, which starts at the beginning of each working window.
+2. The appointment *and* its preparation and clean-up buffers fit inside one working window.
+   Buffers never spill outside working hours or into a break.
+3. It is at least the minimum notice away, and its date is within the booking window.
+4. Its blocked time (appointment plus buffers) does not overlap the blocked time of any
+   **pending or confirmed** appointment.
+
+Each day also gets a status: `open`, `closed`, `fully_booked` (slots exist but are taken),
+`no_times` (nothing fits, e.g. too late today), `past` or `too_far`. The service layer
+(`service.AvailabilityService`) loads the data and calls the engine. It has no HTTP
+dependencies, so the Phase 4 booking flow can reuse it.
+
+**Concurrency-safe booking.** `AvailabilityService.Reserve` first checks that the requested
+start is a slot the engine offers. `AppointmentRepository.CreateIfFree` then inserts the
+appointment in a transaction:
+
+1. It locks the business row (`SELECT … FOR NO KEY UPDATE`). Bookings for one business are
+   therefore serialized, while other businesses are unaffected.
+2. It re-checks for overlapping pending or confirmed appointments, then inserts the row.
+3. As a final guarantee, the `appointments_no_overlap` **exclusion constraint** rejects
+   overlapping blocked time within a business, no matter how rows are written. It uses a GiST
+   index over a box built from the business ID and epoch seconds, so it needs only built-in
+   operator classes (no `btree_gist` extension).
+
+A losing request gets `ErrSlotUnavailable`. Tests race 20 goroutines for one slot against
+PostgreSQL and check that exactly one booking wins. The customer booking UI arrives in Phase 4;
+for now the public page `/businesses/{slug}/availability` shows the free times of each service.
 
 ### Migrations
 
@@ -144,6 +208,14 @@ The request path is **handler → service → repository → PostgreSQL**.
 | `businesses` | Business profiles | FK `owner_id → users` with `ON DELETE RESTRICT`. Unique `slug` (validated format). `status` ∈ active/inactive/suspended. IANA `timezone`, ISO `currency`, category and logo file name formats, field length limits. Partial index on `lower(name)` for active businesses. |
 | `services` | Services a business offers | FK `business_id → businesses` with `ON DELETE CASCADE`. Unique `(business_id, lower(name))`. Price 0–1,000,000.00, duration 5–720 min, buffers 0–240 min. |
 | `business_images` | Gallery images | FK `business_id → businesses` with `ON DELETE CASCADE`. Unique random `filename`. `content_type` ∈ jpeg/png/webp. |
+| `business_hours` | Weekly opening window per weekday | PK `(business_id, weekday)`. Minutes 0–1440 with start < end. Cascades with the business. |
+| `business_breaks` | Recurring breaks | Weekday 0–6. Minutes 0–1440 with start < end. Label ≤ 60. |
+| `business_closures` | Closed date ranges | `DATE` columns, `end_date ≥ start_date`, at most 366 days apart. Indexed by `(business_id, end_date)`. |
+| `business_special_hours` | Opening windows on specific dates | `on_date DATE`. Minutes 0–1440 with start < end. |
+| `appointments` | Bookings (created by the Phase 3 reservation service; UI in Phase 4) | FKs to business, service and customer, all `ON DELETE RESTRICT`. Snapshot of the service name, price, currency, duration and buffers. `TIMESTAMPTZ` start/end and blocked range. `status` ∈ pending/confirmed/rejected/cancelled/completed/no_show. **Exclusion constraint** against overlapping pending/confirmed blocked time per business. |
+
+Businesses also have `min_notice_minutes` (0–43200), `max_advance_days` (1–730) and
+`slot_interval_minutes` (5–240).
 
 Every table has `created_at` and `updated_at` (`TIMESTAMPTZ`). A trigger keeps `updated_at`
 current.
@@ -221,6 +293,8 @@ Open http://localhost:8080.
 | `/businesses?q=&category=&page=` | Public directory |
 | `/businesses/{slug}` | Public business profile (active businesses only) |
 | `/dashboard/businesses/new`, `/dashboard/businesses/{id}` | Business owners: create and manage a business, its services, logo and gallery |
+| `/dashboard/businesses/{id}/schedule` | Business owners: working hours, breaks, closed dates, special hours and booking rules |
+| `/businesses/{slug}/availability?service=&date=` | Public: free appointment times of a service on a date |
 | `/uploads/{name}` | Uploaded images |
 | `/healthz` | Health check: returns 200 when the database is reachable |
 
@@ -256,6 +330,12 @@ Test coverage:
 | Directory search, category filter, pagination, LIKE escaping, inactive hiding | `service/directory_test.go`, `repository/catalog_test.go`, `handlers/directory_test.go` |
 | Image upload validation, storage and serving | `storage/images_test.go`, `service/business_test.go`, `handlers/business_test.go` |
 | Phase 2 migrations roll back and re-apply | `database/migrate_integration_test.go` |
+| Availability engine: normal days, breaks, buffers, durations, slot interval, bookings and overlapping bookings, fully booked days, closures (overlapping), special hours, minimum notice, booking window, past dates, time zone boundaries, DST spring-forward and fall-back, midnight windows | `availability/availability_test.go` |
+| Schedule settings validation and ownership | `service/schedule_test.go`, `handlers/schedule_test.go` |
+| Availability service, reservations, snapshots, concurrent reservations | `service/availability_test.go`, `service/availability_integration_test.go` |
+| Schedule and appointment repositories, exclusion constraint, concurrent bookings against PostgreSQL | `repository/schedule_test.go` |
+| Public availability page and schedule pages | `handlers/schedule_test.go`, `render/render_test.go` |
+| Phase 3 migrations roll back and re-apply | `database/migrate_integration_test.go` |
 
 ## Development
 
