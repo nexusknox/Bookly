@@ -122,12 +122,22 @@ type Business struct {
 	Currency     string
 	LogoFilename string
 	Status       BusinessStatus
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
+	BookingRules
+	CreatedAt time.Time
+	UpdatedAt time.Time
 }
 
 // IsActive reports whether the business is listed publicly.
 func (b *Business) IsActive() bool { return b.Status == BusinessActive }
+
+// TimeLocation returns the business's time zone, falling back to UTC when the
+// stored name cannot be loaded (names are validated on save).
+func (b *Business) TimeLocation() *time.Location {
+	if loc, err := time.LoadLocation(b.Timezone); err == nil {
+		return loc
+	}
+	return time.UTC
+}
 
 // IsSuspended reports whether an administrator has suspended the business.
 func (b *Business) IsSuspended() bool { return b.Status == BusinessSuspended }
