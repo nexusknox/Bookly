@@ -129,6 +129,10 @@ var funcs = template.FuncMap{
 	"isRole": func(u *models.User, role string) bool {
 		return u != nil && string(u.Role) == role
 	},
+	"clock":         models.FormatClock,
+	"clockInput":    models.ClockInput,
+	"slotTime":      func(t time.Time) string { return t.Format("15:04") },
+	"weekdays":      func() []time.Weekday { return models.WeekdayOrder },
 	"money":         models.FormatMoney,
 	"minutes":       models.FormatMinutes,
 	"categoryLabel": models.CategoryLabel,
